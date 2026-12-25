@@ -3,6 +3,7 @@ import { available, isWeighed, levelTotal, lineTotal, money, qtyText, sameId, st
 import { findProduct, invalidateSearch, state, writeState } from '../store';
 import { closeModal, openModal, show, toast } from '../ui';
 import { persist } from '../actions';
+import { isCashier } from '../role';
 import { Field } from '../components/common';
 import type { CartLine, Id, Product } from '../types';
 
@@ -82,8 +83,8 @@ function QtyEditor({ p, line }: { p: Product; line?: CartLine }) {
     {kg && !p.levels?.length && <div className="tabs">{([[0.25, '¼'], [0.5, '½'], [1, '1']] as const).map(([v, label]) =>
       <button type="button" key={v} className={amount === v ? 'active' : ''} disabled={v > available(p)} onClick={() => setQty(String(v))}>{label} {p.unit}</button>)}</div>}
     <div className="qty-total"><span>Total item:</span><strong id="qtyEditorTotal">{money(total)}</strong></div>
-    <button type="button" className="qty-addon-toggle" onClick={() => setAddonOpen(!addonOpen)}>＋ Add-on</button>
-    <p className="qty-addon-help">Tambah barang baru ke katalog sekaligus masukkan ke transaksi ini.</p>
+    {!isCashier() && <><button type="button" className="qty-addon-toggle" onClick={() => setAddonOpen(!addonOpen)}>＋ Add-on</button>
+    <p className="qty-addon-help">Tambah barang baru ke katalog sekaligus masukkan ke transaksi ini.</p></>}
     {addonOpen && <div className="qty-addon-panel" id="qtyAddonPanel">
       <Field label="Nama barang baru"><input id="qtyAddonName" autoFocus maxLength={100} placeholder="Nama barang" value={addon.name} onChange={set('name')} /></Field>
       <div className="formgrid">

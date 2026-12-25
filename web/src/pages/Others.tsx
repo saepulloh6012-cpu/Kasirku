@@ -6,6 +6,8 @@ import { exportBackup, exportProductsCSV, downloadProductTemplate, resetAllData,
 import { Empty, Field, Head, Note, Section, VirtualList } from '../components/common';
 import { ReceivableRow } from '../components/rows';
 import { Icon, type IconName } from '../components/Icon';
+import { CashierAccounts } from './CashierAccounts';
+import { hasServer, isCashier, ownerOnly } from '../role';
 import type { PageKey } from '../types';
 
 export function Receivables() {
@@ -46,6 +48,7 @@ const tiles: [PageKey, IconName, string, string][] = [
   ['drafts', 'receipt', 'Draft transaksi', 'Lanjutkan dan revisi pesanan tersimpan'],
   ['history', 'receipt', 'Riwayat transaksi', 'Telusuri detail dan status penjualan'],
   ['purchases', 'inbox', 'Stok masuk', 'Catat penerimaan barang dari supplier'],
+  ['closing', 'wallet', 'Tutup kas', 'Rekap uang hari ini dan hitung laci'],
   ['customers', 'users', 'Pelanggan', 'Kelola profil dan histori pelanggan'],
   ['receivables', 'wallet', 'Piutang', 'Pantau tagihan, cicilan, dan sisa pembayaran'],
   ['settings', 'settings', 'Pengaturan toko', 'Profil toko, kasir, dan preferensi'],
@@ -54,17 +57,19 @@ const tiles: [PageKey, IconName, string, string][] = [
 export function Menu() {
   return <>
     <div className="menu-heading">Operasional &amp; pengelolaan</div>
-    <div className="menu-grid">{tiles.map(([page, icon, title, text]) =>
-      <button key={page} className="menu-tile" onClick={() => go(page)}>
+    <div className="menu-grid">{tiles.filter(([page]) => !(isCashier() && ownerOnly.includes(page))).map(([page, icon, title, text]) =>
+      <button key={page} data-new={page === 'closing' ? true : undefined} className="menu-tile" onClick={() => go(page)}>
         <span className="menu-arrow"><Icon name="arrow" /></span><span className="menu-symbol"><Icon name={icon} /></span>
         <span className="menu-copy"><b>{title}</b><small>{text}</small></span>
       </button>)}</div>
+    {!isCashier() && <>
     <div className="menu-heading">Akun &amp; preferensi</div>
     <button className="listrow" style={{ width: '100%', border: 0, background: '#fff', textAlign: 'left' }} onClick={() => go('settings')}>
       <span className="menu-symbol" style={{ width: 40, height: 40, borderRadius: 13 }}><Icon name="settings" /></span>
       <span className="grow"><b>Pengaturan toko</b><small>Kelola informasi dan preferensi perangkat</small></span>
       <span className="menu-arrow"><Icon name="arrow" /></span>
     </button>
+    </>}
   </>;
 }
 
@@ -93,6 +98,7 @@ export function Settings() {
     <Field label="Mata uang"><select disabled><option>IDR — Rupiah</option></select></Field>
     <button className="primary" style={{ width: '100%' }} onClick={save}>Simpan pengaturan</button>
     <Head />
+    {hasServer() && <CashierAccounts />}
     <Section title="Backup & pemulihan data" />
     <div className="data-tools">
       <button className="tool-btn primary-lite" onClick={exportBackup}>↓ Backup semua data</button>

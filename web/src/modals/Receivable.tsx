@@ -3,6 +3,7 @@ import { money, outstanding, sameId } from '../calc';
 import { state } from '../store';
 import { closeModal, openModal, show, toast } from '../ui';
 import { persist } from '../actions';
+import { cashierLogin } from '../role';
 import { Field } from '../components/common';
 import type { Sale } from '../types';
 
@@ -19,7 +20,7 @@ function Receivable({ s }: { s: Sale }) {
     const amount = Number(amountText), owed = outstanding(s);
     if (!(amount > 0) || amount > owed) return toast('Jumlah pembayaran tidak valid');
     s.payments = s.payments || [];
-    s.payments.push({ amount, date: new Date().toISOString(), method });
+    s.payments.push({ amount, date: new Date().toISOString(), method, ...(cashierLogin() ? { by: cashierLogin()! } : {}) });
     s.status = outstanding(s) <= 0 ? 'Lunas' : 'Belum lunas';
     if (!persist()) { s.payments.pop(); s.status = outstanding(s) <= 0 ? 'Lunas' : 'Belum lunas'; return; }
     closeModal(); show('receivables'); toast('Pembayaran piutang tersimpan');

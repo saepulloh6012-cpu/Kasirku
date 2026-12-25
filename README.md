@@ -37,6 +37,16 @@ DATABASE_URL=postgres://user:pass@localhost/pos POS_USER=kasir POS_PASSWORD=... 
 Setelah habis, data tetap bisa dibaca tetapi server menolak simpanan baru (402).
 Akun `POS_USER` memegang data lama dan tidak kedaluwarsa. **Backup database sebelum upgrade.**
 
+## Akun kasir (Pro)
+
+Pemilik membuat akun di **Pengaturan → Akun kasir**. Kasir bisa berjualan, menerima piutang, dan mengelola draft;
+server menolak perubahan produk, stok masuk, dan transaksi lama. Tersedia untuk akun `POS_USER` dan paket
+`pro`/`enterprise` (`UPDATE accounts SET plan = 'pro' WHERE username = '...'`).
+
+Batasan: data modal tetap terkirim ke perangkat kasir (hanya disembunyikan di layar), server tidak menghitung ulang
+harga jual kasir, dan untuk ganti akun browser harus ditutup (Basic Auth). Riwayat tutup kas disimpan per perangkat.
+**Backup database sebelum upgrade.**
+
 ## Cetak struk thermal
 
 Di layar struk, pilih kertas **58 mm** atau **80 mm** (tersimpan per perangkat), lalu **Cetak / Simpan PDF**.
@@ -63,7 +73,7 @@ margin **Tidak ada**, skala **100%**, dan matikan header/footer.
   bila dua perangkat menyimpan bersamaan, yang terlambat ditolak. Datanya diunduh sebagai file
   backup dan **harus dicatat ulang**; tidak digabung otomatis.
 - Kalkulasi dan stok dihitung di browser, bukan divalidasi ulang di server.
-- Satu login per toko; belum ada peran pengguna, audit log, atau pembatasan percobaan login.
+- Peran hanya pemilik dan kasir; belum ada audit log atau pembatasan percobaan login.
 - Kapasitas data tetap dibatasi `localStorage` browser (sekitar 5 MB).
 - Saat server mati, halaman yang sudah terbuka tetap bisa bertransaksi, tetapi tidak bisa dimuat ulang.
 

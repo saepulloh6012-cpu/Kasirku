@@ -12,15 +12,17 @@ import { Drafts } from './pages/Drafts';
 import { History } from './pages/History';
 import { Purchases } from './pages/Purchases';
 import { Customers, Menu, Receivables, Settings } from './pages/Others';
+import { Closing } from './pages/Closing';
+import { isCashier, ownerOnly } from './role';
 import type { PageKey } from './types';
 
 const pages: Record<PageKey, () => ReactNode> = {
   home: Home, pos: Pos, products: Products, reports: Reports, menu: Menu, drafts: Drafts,
-  history: History, purchases: Purchases, receivables: Receivables, customers: Customers, settings: Settings,
+  history: History, closing: Closing, purchases: Purchases, receivables: Receivables, customers: Customers, settings: Settings,
 };
 const titles: Record<PageKey, string> = {
   home: 'Beranda', pos: 'Kasir', products: 'Produk', reports: 'Laporan', menu: 'Manajemen', drafts: 'Draft transaksi',
-  history: 'Riwayat transaksi', purchases: 'Stok masuk', receivables: 'Piutang', settings: 'Pengaturan toko', customers: 'Pelanggan',
+  history: 'Riwayat transaksi', closing: 'Tutup kas', purchases: 'Stok masuk', receivables: 'Piutang', settings: 'Pengaturan toko', customers: 'Pelanggan',
 };
 const nav: [PageKey & IconName, string][] = [['home', 'Beranda'], ['pos', 'Kasir'], ['products', 'Produk'], ['reports', 'Laporan'], ['menu', 'Menu']];
 
@@ -43,7 +45,7 @@ export function App() {
       </header>
       <main className="content" id="view"><Screen view={ui.view} revision={ui.revision} /></main>
       <nav className="bottom" id="nav" aria-label="Navigasi utama">
-        {nav.map(([page, label]) => <button key={page} className={state.page === page ? 'active' : ''} aria-current={state.page === page ? 'page' : undefined} onClick={() => go(page)}>
+        {nav.filter(([page]) => !(isCashier() && ownerOnly.includes(page))).map(([page, label]) => <button key={page} className={state.page === page ? 'active' : ''} aria-current={state.page === page ? 'page' : undefined} onClick={() => go(page)}>
           <span className="ico"><Icon name={page} /></span>{label}</button>)}
       </nav>
     </div>

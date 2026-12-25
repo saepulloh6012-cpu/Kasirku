@@ -4,6 +4,7 @@ import { go, show } from '../ui';
 import { exportSales } from '../data';
 import { Empty, Section } from '../components/common';
 import { RecentSaleButton } from '../components/rows';
+import { ProductReport } from './ProductReport';
 import type { Period } from '../types';
 
 export function Reports() {
@@ -38,6 +39,7 @@ export function Reports() {
         <div className="bar" style={{ height: `${x.height}%` }} /><small>{x.label}</small></div>)}
     </div>
     <div className="chart-caption">{chart.some(x => x.value > 0) ? 'Grafik dihitung dari transaksi tersimpan.' : 'Belum ada penjualan pada periode ini.'}</div>
+    <ProductReport sales={filtered} />
     <Section title="Transaksi terbaru"><button onClick={() => go('history')}>Riwayat →</button></Section>
     {filtered.length ? filtered.slice(0, 5).map(s => <RecentSaleButton key={s.id} s={s} />) : <Empty>Belum ada transaksi pada periode ini.</Empty>}
   </>;

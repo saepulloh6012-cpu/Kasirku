@@ -2,6 +2,7 @@
 // so existing data, backups and server sync keep working.
 import type { CartLine, Draft, PageKey, Period, Product, Purchase, Sale } from './types';
 import { sameId } from './calc';
+import { cashierLogin } from './role';
 
 const safeParse = <T,>(value: string | null, fallback: T): T => {
   try { return (JSON.parse(value as string) as T) ?? fallback; } catch { return fallback; }
@@ -78,7 +79,7 @@ export function persistDrafts() {
 }
 
 export const storeName = () => localStorage.getItem('pos_store') || 'Toko Sejahtera';
-export const cashierName = () => localStorage.getItem('pos_cashier') || 'Admin';
+export const cashierName = () => cashierLogin() || localStorage.getItem('pos_cashier') || 'Admin';
 export const findProduct = (id: CartLine['id']) => state.products.find(p => sameId(p.id, id));
 
 export { writeState };

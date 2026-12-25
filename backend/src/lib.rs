@@ -1,4 +1,5 @@
 pub mod accounts;
+pub mod cashier;
 pub mod db;
 
 use std::{
@@ -7,11 +8,11 @@ use std::{
 };
 
 use axum::{
-    extract::{DefaultBodyLimit, Request, State},
+    extract::{DefaultBodyLimit, Path, Request, State},
     http::{header, HeaderMap, StatusCode},
     middleware::{self, Next},
     response::{Html, IntoResponse, Response},
-    routing::{get, post},
+    routing::{delete, get, post},
     Extension, Form, Json, Router,
 };
 use base64::Engine;
@@ -32,11 +33,15 @@ struct App {
     /// Expected `Authorization` header; `None` disables authentication.
     auth: Option<String>,
     /// Verified headers, so bcrypt runs once per login rather than per request.
-    seen: Arc<Mutex<HashMap<Vec<u8>, i64>>>,
+    seen: Arc<Mutex<HashMap<Vec<u8>, Login>>>,
 }
 
-#[derive(Clone, Copy)]
-struct Tenant(i64);
+/// Who is signed in: the store, and the cashier name unless it is the owner.
+#[derive(Clone)]
+struct Login {
+    tenant: i64,
+    cashier: Option<String>,
+}
 
 pub fn router(pool: PgPool, credentials: Option<(&str, &str)>) -> Router {
     build(pool, credentials, false)
@@ -57,6 +62,8 @@ pub fn build(pool: PgPool, credentials: Option<(&str, &str)>, signup: bool) -> R
         .route("/", get(index))
         .route("/api/version", get(get_version))
         .route("/api/state", get(get_state).put(put_state))
+        .route("/api/cashiers", get(list_cashiers).post(add_cashier))
+        .route("/api/cashiers/{name}", delete(remove_cashier))
         .layer(middleware::from_fn_with_state(app.clone(), require_auth));
     let public = if signup {
         Router::new()
@@ -74,8 +81,8 @@ pub fn build(pool: PgPool, credentials: Option<(&str, &str)>, signup: bool) -> R
 }
 
 async fn require_auth(State(app): State<App>, mut req: Request, next: Next) -> Response {
-    let tenant = match authenticate(&app, req.headers()).await {
-        Ok(Some(id)) => id,
+    let login = match authenticate(&app, req.headers()).await {
+        Ok(Some(login)) => login,
         Ok(None) => {
             let challenge = [(
                 header::WWW_AUTHENTICATE,
@@ -85,7 +92,7 @@ async fn require_auth(State(app): State<App>, mut req: Request, next: Next) -> R
         }
         Err(e) => return AppError::from(e).into_response(),
     };
-    req.extensions_mut().insert(Tenant(tenant));
+    req.extensions_mut().insert(login);
     let mut res = next.run(req).await;
     res.headers_mut().insert(
         header::CACHE_CONTROL,
@@ -94,18 +101,19 @@ async fn require_auth(State(app): State<App>, mut req: Request, next: Next) -> R
     res
 }
 
-async fn authenticate(app: &App, headers: &HeaderMap) -> sqlx::Result<Option<i64>> {
+async fn authenticate(app: &App, headers: &HeaderMap) -> sqlx::Result<Option<Login>> {
+    let owner = Login { tenant: accounts::OWNER, cashier: None };
     let Some(expected) = &app.auth else {
-        return Ok(Some(accounts::OWNER));
+        return Ok(Some(owner));
     };
     let Some(given) = headers.get(header::AUTHORIZATION).map(|v| v.as_bytes()) else {
         return Ok(None);
     };
     if bool::from(given.ct_eq(expected.as_bytes())) {
-        return Ok(Some(accounts::OWNER));
+        return Ok(Some(owner));
     }
-    if let Some(id) = app.seen.lock().expect("lock").get(given) {
-        return Ok(Some(*id));
+    if let Some(login) = app.seen.lock().expect("lock").get(given) {
+        return Ok(Some(login.clone()));
     }
     let decoded = given
         .strip_prefix(b"Basic ")
@@ -114,15 +122,23 @@ async fn authenticate(app: &App, headers: &HeaderMap) -> sqlx::Result<Option<i64
     let Some((user, pass)) = decoded.as_deref().and_then(|s| s.split_once(':')) else {
         return Ok(None);
     };
-    let id = accounts::verify(&app.pool, user, pass).await?;
-    if let Some(id) = id {
+    let login = match accounts::verify(&app.pool, user, pass).await? {
+        Some(tenant) => Some(Login { tenant, cashier: None }),
+        None => {
+            let name = user.to_lowercase();
+            accounts::verify_cashier(&app.pool, &name, pass)
+                .await?
+                .map(|tenant| Login { tenant, cashier: Some(name) })
+        }
+    };
+    if let Some(login) = &login {
         let mut seen = app.seen.lock().expect("lock");
         if seen.len() >= 50_000 {
             seen.clear();
         }
-        seen.insert(given.to_vec(), id);
+        seen.insert(given.to_vec(), login.clone());
     }
-    Ok(id)
+    Ok(login)
 }
 
 const SIGNUP: &str = r#"<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Daftar Kasirku</title>
@@ -137,26 +153,79 @@ struct Signup {
 }
 
 async fn register(State(app): State<App>, Form(f): Form<Signup>) -> Result<Response, AppError> {
-    let valid_name = (3..=32).contains(&f.username.len())
-        && f.username
-            .bytes()
-            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || b"_.-".contains(&c));
-    if !valid_name || !(8..=72).contains(&f.password.len()) {
+    if !valid_login(&f) {
         return Ok((StatusCode::UNPROCESSABLE_ENTITY, "Data tidak valid").into_response());
     }
-    // The owner's login name stays reserved.
-    let reserved = app.auth.as_ref().is_some_and(|a| {
-        base64::engine::general_purpose::STANDARD
-            .decode(&a[6..])
-            .is_ok_and(|b| {
-                b.to_ascii_lowercase()
-                    .starts_with(format!("{}:", f.username).as_bytes())
-            })
-    });
-    if reserved || !accounts::register(&app.pool, &f.username, &f.password).await? {
+    if reserved(&app, &f.username) || !accounts::register(&app.pool, &f.username, &f.password).await? {
         return Ok((StatusCode::CONFLICT, "Nama pengguna sudah dipakai").into_response());
     }
     Ok(Html(r#"<meta charset="utf-8">Akun dibuat. <a href="/">Masuk</a>"#).into_response())
+}
+
+fn valid_login(f: &Signup) -> bool {
+    (3..=32).contains(&f.username.len())
+        && f.username
+            .bytes()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || b"_.-".contains(&c))
+        && (8..=72).contains(&f.password.len())
+}
+
+/// The owner's login name stays reserved.
+fn reserved(app: &App, username: &str) -> bool {
+    app.auth.as_ref().is_some_and(|a| {
+        base64::engine::general_purpose::STANDARD
+            .decode(&a[6..])
+            .is_ok_and(|b| b.to_ascii_lowercase().starts_with(format!("{username}:").as_bytes()))
+    })
+}
+
+async fn list_cashiers(State(app): State<App>, Extension(me): Extension<Login>) -> Result<Response, AppError> {
+    if me.cashier.is_some() {
+        return Ok(StatusCode::FORBIDDEN.into_response());
+    }
+    Ok(Json(json!({
+        "cashiers": accounts::cashiers(&app.pool, me.tenant).await?,
+        "allowed": accounts::may_add_cashiers(&app.pool, me.tenant).await?,
+    }))
+    .into_response())
+}
+
+async fn add_cashier(
+    State(app): State<App>,
+    Extension(me): Extension<Login>,
+    Json(f): Json<Signup>,
+) -> Result<Response, AppError> {
+    if me.cashier.is_some() {
+        return Ok(StatusCode::FORBIDDEN.into_response());
+    }
+    if !accounts::may_add_cashiers(&app.pool, me.tenant).await? {
+        return Ok(StatusCode::PAYMENT_REQUIRED.into_response());
+    }
+    if !valid_login(&f) {
+        return Ok(StatusCode::UNPROCESSABLE_ENTITY.into_response());
+    }
+    if reserved(&app, &f.username)
+        || !accounts::add_cashier(&app.pool, me.tenant, &f.username, &f.password).await?
+    {
+        return Ok(StatusCode::CONFLICT.into_response());
+    }
+    Ok(StatusCode::CREATED.into_response())
+}
+
+async fn remove_cashier(
+    State(app): State<App>,
+    Extension(me): Extension<Login>,
+    Path(name): Path<String>,
+) -> Result<StatusCode, AppError> {
+    if me.cashier.is_some() {
+        return Ok(StatusCode::FORBIDDEN);
+    }
+    if !accounts::remove_cashier(&app.pool, me.tenant, &name).await? {
+        return Ok(StatusCode::NOT_FOUND);
+    }
+    // Forget verified logins so the removed cashier is locked out at once.
+    app.seen.lock().expect("lock").clear();
+    Ok(StatusCode::NO_CONTENT)
 }
 
 struct AppError(sqlx::Error);
@@ -185,8 +254,9 @@ async fn health(State(app): State<App>) -> Result<&'static str, AppError> {
 /// app's own script, so the app starts with server data in localStorage.
 async fn index(
     State(app): State<App>,
-    Extension(Tenant(t)): Extension<Tenant>,
+    Extension(me): Extension<Login>,
 ) -> Result<Html<String>, AppError> {
+    let t = me.tenant;
     let data = db::load(&app.pool, t).await?;
     // `<` is escaped so stored text can never terminate the script element.
     let boot = serde_json::to_string(&data)
@@ -194,6 +264,8 @@ async fn index(
         .replace('<', "\\u003c");
     let script = format!("<script>{}</script>\n", SYNC_JS
         .replace("__TENANT__", &t.to_string())
+        // Cashier names are limited to [a-z0-9_.-], so this is safe inside a script.
+        .replace("__CASHIER__", &json!(me.cashier).to_string())
         .replace("__BOOT__", &boot));
     let at = INDEX.find("<script>").expect("frontend has a script tag");
     Ok(Html([&INDEX[..at], &script, &INDEX[at..]].concat()))
@@ -201,16 +273,16 @@ async fn index(
 
 async fn get_version(
     State(app): State<App>,
-    Extension(Tenant(t)): Extension<Tenant>,
+    Extension(me): Extension<Login>,
 ) -> Result<Response, AppError> {
-    Ok(Json(json!({"version": db::version(&app.pool, t).await?})).into_response())
+    Ok(Json(json!({"version": db::version(&app.pool, me.tenant).await?})).into_response())
 }
 
 async fn get_state(
     State(app): State<App>,
-    Extension(Tenant(t)): Extension<Tenant>,
+    Extension(me): Extension<Login>,
 ) -> Result<Json<db::Versioned>, AppError> {
-    Ok(Json(db::load(&app.pool, t).await?))
+    Ok(Json(db::load(&app.pool, me.tenant).await?))
 }
 
 #[derive(Deserialize)]
@@ -224,10 +296,11 @@ struct PutState {
 // CORS preflight for cross-site requests (no CORS is allowed).
 async fn put_state(
     State(app): State<App>,
-    Extension(Tenant(t)): Extension<Tenant>,
+    Extension(me): Extension<Login>,
     headers: HeaderMap,
     Json(body): Json<PutState>,
 ) -> Result<Response, AppError> {
+    let t = me.tenant;
     // A page opened under another account must never write into this one.
     if headers
         .get("x-tenant")
@@ -241,7 +314,11 @@ async fn put_state(
     if let Err(message) = db::validate(&body.state) {
         return Ok((StatusCode::UNPROCESSABLE_ENTITY, Json(json!({"error": message}))).into_response());
     }
-    Ok(match db::save(&app.pool, t, body.base_version, body.state).await? {
+    let saved = db::save(&app.pool, t, body.base_version, body.state, me.cashier.as_deref()).await?;
+    Ok(match saved {
+        db::Saved::Forbidden => {
+            (StatusCode::FORBIDDEN, Json(json!({"error": "cashier not allowed"}))).into_response()
+        }
         db::Saved::Ok(version) => Json(json!({"version": version})).into_response(),
         db::Saved::Conflict(version) => (
             StatusCode::CONFLICT,

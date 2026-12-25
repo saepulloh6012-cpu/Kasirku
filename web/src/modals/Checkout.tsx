@@ -3,6 +3,7 @@ import { available, money, qtyOf, totalOf, validQty } from '../calc';
 import { findProduct, state } from '../store';
 import { closeModal, openModal, toast } from '../ui';
 import { persist } from '../actions';
+import { cashierLogin } from '../role';
 import { Field } from '../components/common';
 import { receipt } from './Sale';
 import type { Sale } from '../types';
@@ -61,7 +62,7 @@ function Checkout() {
       id: newTransactionId(), date: new Date().toISOString(), customer: name || 'Pelanggan umum',
       items: state.cart.map(x => ({ ...x, costSnapshot: Number(findProduct(x.id)?.cost || 0) })),
       total: sum, paid: Math.min(paid, sum), cashTendered: cash ? paid : Math.min(paid, sum),
-      change: cash ? Math.max(0, paid - sum) : 0, payments: [], method, status: paid >= sum ? 'Lunas' : 'Belum lunas',
+      change: cash ? Math.max(0, paid - sum) : 0, payments: [], method, ...(cashierLogin() ? { cashier: cashierLogin()! } : {}), status: paid >= sum ? 'Lunas' : 'Belum lunas',
     };
     for (const x of state.cart) { const p = findProduct(x.id)!; if (!p.unlimited) p.stock -= x.qty; }
     state.sales.unshift(sale);

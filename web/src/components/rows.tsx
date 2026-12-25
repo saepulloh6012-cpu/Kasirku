@@ -1,6 +1,7 @@
 import { collected, money, outstanding } from '../calc';
 import { openQtyEditor } from '../modals/QtyEditor';
 import { collectReceivable } from '../modals/Receivable';
+import { isCashier } from '../role';
 import { productForm } from '../modals/ProductForm';
 import { showSaleDetail } from '../modals/Sale';
 import type { Product, Sale } from '../types';
@@ -22,7 +23,7 @@ export const InventoryRow = ({ p }: { p: Product }) =>
   <div className="product compact-product inventory-product">
     <div className="pinfo"><b>{p.name}</b><small>{p.sku} · Modal {money(p.cost)}</small></div>
     <div className="pprice"><b>{money(p.price)}</b><small className={!p.unlimited && p.stock <= 10 ? 'stocklow' : ''}>Stok {p.unlimited ? '∞' : p.stock}</small></div>
-    <button className="add" onClick={() => productForm(p.id)} aria-label={`Edit ${p.name}`}>✎</button>
+    {!isCashier() && <button className="add" onClick={() => productForm(p.id)} aria-label={`Edit ${p.name}`}>✎</button>}
   </div>;
 
 export const StatusBadge = ({ sale, withAmount }: { sale: Sale; withAmount?: boolean }) => {

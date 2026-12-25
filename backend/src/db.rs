@@ -82,7 +82,17 @@ async fn write_list(tx: &mut PgConnection, table: &str, list: &[Value], t_id: i6
 pub async fn load(pool: &PgPool, tenant: i64) -> sqlx::Result<Versioned> {
     let mut tx = pool.begin().await?;
     // Share lock: a concurrent save cannot interleave with these reads.
-    let m = sqlx::query("SELECT * FROM app_meta WHERE tenant_id = $1 FOR SHARE")
+    let version = sqlx::query_scalar("SELECT version FROM app_meta WHERE tenant_id = $1 FOR SHARE")
+        .bind(tenant)
+        .fetch_one(&mut *tx)
+        .await?;
+    let state = read(&mut tx, tenant).await?;
+    tx.commit().await?;
+    Ok(Versioned { version, state })
+}
+
+async fn read(tx: &mut PgConnection, tenant: i64) -> sqlx::Result<Snapshot> {
+    let m = sqlx::query("SELECT * FROM app_meta WHERE tenant_id = $1")
         .bind(tenant)
         .fetch_one(&mut *tx)
         .await?;
@@ -92,34 +102,40 @@ pub async fn load(pool: &PgPool, tenant: i64) -> sqlx::Result<Versioned> {
         ..Default::default()
     };
     if let Some(Json(mut extra)) = m.get::<Option<Json<Map<String, Value>>>, _>("state_extra") {
-        extra.insert("products".into(), read_list(&mut tx, "products", tenant).await?.into());
-        extra.insert("sales".into(), read_list(&mut tx, "sales", tenant).await?.into());
+        extra.insert("products".into(), read_list(&mut *tx, "products", tenant).await?.into());
+        extra.insert("sales".into(), read_list(&mut *tx, "sales", tenant).await?.into());
         if m.get("has_purchases") {
             extra.insert(
                 "purchaseHistory".into(),
-                read_list(&mut tx, "purchases", tenant).await?.into(),
+                read_list(&mut *tx, "purchases", tenant).await?.into(),
             );
         }
         state.pos_state = Some(extra);
     }
     if m.get("has_drafts") {
-        state.pos_cart_drafts = Some(read_list(&mut tx, "cart_drafts", tenant).await?);
+        state.pos_cart_drafts = Some(read_list(&mut *tx, "cart_drafts", tenant).await?);
     }
     if m.get("has_deleted") {
-        state.pos_deleted_drafts = Some(read_list(&mut tx, "deleted_drafts", tenant).await?);
+        state.pos_deleted_drafts = Some(read_list(&mut *tx, "deleted_drafts", tenant).await?);
     }
-    let version = m.get("version");
-    tx.commit().await?;
-    Ok(Versioned { version, state })
+    Ok(state)
 }
 
 pub enum Saved {
     Ok(i64),
     Conflict(i64),
+    /// A cashier tried to change something only the owner may change.
+    Forbidden,
 }
 
 /// Atomically replaces the store state if nobody else saved since `base`.
-pub async fn save(pool: &PgPool, tenant: i64, base: i64, s: Snapshot) -> sqlx::Result<Saved> {
+pub async fn save(
+    pool: &PgPool,
+    tenant: i64,
+    base: i64,
+    s: Snapshot,
+    cashier: Option<&str>,
+) -> sqlx::Result<Saved> {
     let mut tx = pool.begin().await?;
     let current: i64 = sqlx::query_scalar("SELECT version FROM app_meta WHERE tenant_id = $1 FOR UPDATE")
         .bind(tenant)
@@ -127,6 +143,12 @@ pub async fn save(pool: &PgPool, tenant: i64, base: i64, s: Snapshot) -> sqlx::R
         .await?;
     if current != base {
         return Ok(Saved::Conflict(current));
+    }
+    if let Some(user) = cashier {
+        // The row lock above keeps this comparison and the write atomic.
+        if !crate::cashier::allowed(&read(&mut tx, tenant).await?, &s, user) {
+            return Ok(Saved::Forbidden);
+        }
     }
     let mut extra = s.pos_state;
     let mut take = |key: &str| match extra.as_mut().and_then(|m| m.remove(key)) {

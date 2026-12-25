@@ -19,7 +19,8 @@ pub async fn register(pool: &PgPool, user: &str, pass: &str) -> sqlx::Result<boo
     let mut tx = pool.begin().await?;
     let id: Option<i64> = sqlx::query_scalar(
         "INSERT INTO accounts (username, password_hash, active_until)
-         VALUES ($1, crypt($2, gen_salt('bf', 10)), now() + interval '30 days')
+         SELECT $1, crypt($2, gen_salt('bf', 10)), now() + interval '30 days'
+         WHERE NOT EXISTS (SELECT 1 FROM cashiers WHERE username = $1)
          ON CONFLICT (username) DO NOTHING RETURNING id",
     )
     .bind(user)
@@ -41,4 +42,56 @@ pub async fn is_active(pool: &PgPool, tenant: i64) -> sqlx::Result<bool> {
         .bind(tenant)
         .fetch_one(pool)
         .await
+}
+
+/// The store a cashier login belongs to.
+pub async fn verify_cashier(pool: &PgPool, user: &str, pass: &str) -> sqlx::Result<Option<i64>> {
+    sqlx::query_scalar(
+        "SELECT tenant_id FROM cashiers WHERE username = $1 AND password_hash = crypt($2, password_hash)",
+    )
+    .bind(user)
+    .bind(pass)
+    .fetch_optional(pool)
+    .await
+}
+
+/// Cashier accounts are part of the paid plans; the original owner store always has them.
+pub async fn may_add_cashiers(pool: &PgPool, tenant: i64) -> sqlx::Result<bool> {
+    sqlx::query_scalar("SELECT id = $2 OR plan <> 'basic' FROM accounts WHERE id = $1")
+        .bind(tenant)
+        .bind(OWNER)
+        .fetch_one(pool)
+        .await
+}
+
+pub async fn cashiers(pool: &PgPool, tenant: i64) -> sqlx::Result<Vec<String>> {
+    sqlx::query_scalar("SELECT username FROM cashiers WHERE tenant_id = $1 ORDER BY username")
+        .bind(tenant)
+        .fetch_all(pool)
+        .await
+}
+
+/// `false` when the username is taken.
+pub async fn add_cashier(pool: &PgPool, tenant: i64, user: &str, pass: &str) -> sqlx::Result<bool> {
+    let done = sqlx::query(
+        "INSERT INTO cashiers (username, tenant_id, password_hash)
+         SELECT $1, $2, crypt($3, gen_salt('bf', 10))
+         WHERE NOT EXISTS (SELECT 1 FROM accounts WHERE username = $1)
+         ON CONFLICT (username) DO NOTHING",
+    )
+    .bind(user)
+    .bind(tenant)
+    .bind(pass)
+    .execute(pool)
+    .await?;
+    Ok(done.rows_affected() == 1)
+}
+
+pub async fn remove_cashier(pool: &PgPool, tenant: i64, user: &str) -> sqlx::Result<bool> {
+    let done = sqlx::query("DELETE FROM cashiers WHERE tenant_id = $1 AND username = $2")
+        .bind(tenant)
+        .bind(user)
+        .execute(pool)
+        .await?;
+    Ok(done.rows_affected() == 1)
 }

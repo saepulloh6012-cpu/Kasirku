@@ -4,6 +4,7 @@ import { cashierName, demoProducts, invalidateSearch, persistDrafts, state, stor
 import { closeModal, go, show, toast } from './ui';
 import { persist } from './actions';
 import type { Product } from './types';
+import type { ProductStat } from './reports';
 
 function download(name: string, content: string, type: string) {
   const url = URL.createObjectURL(new Blob([content], { type })), a = document.createElement('a');
@@ -27,6 +28,10 @@ export function exportSales() {
     ['ID', 'Tanggal', 'Pelanggan', 'Penjualan', 'Pendapatan diterima', 'Keuntungan kotor', 'Sisa piutang', 'Metode'],
     ...state.sales.map(s => [s.id, s.date, s.customer || 'Pelanggan umum', s.total, collected(s), saleProfit(s), outstanding(s), s.method]),
   ], true), CSV);
+}
+export function exportProductStats(rows: ProductStat[]) {
+  download('laporan-per-produk.csv', csv([['Produk', 'Terjual', 'Satuan', 'Omzet', 'Laba kotor'],
+    ...rows.map(x => [x.name, x.qty, x.unit || 'pcs', x.revenue, x.profit])], true), CSV);
 }
 export function downloadProductTemplate() {
   download('template-master-produk.csv', csv([HEADER, ['SKU-001', 'Contoh Produk', 'Makanan', 5000, 7500, 10]]), CSV);

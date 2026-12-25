@@ -4,6 +4,9 @@
   'use strict';
   const boot = __BOOT__;
   const TENANT = __TENANT__;
+  const CASHIER = __CASHIER__;
+  // Tells the app it runs with a server, and whether this login is a cashier.
+  window.KASIR = { cashier: CASHIER };
   const JSON_KEYS = ['pos_state', 'pos_cart_drafts', 'pos_deleted_drafts'];
   const KEYS = [...JSON_KEYS, 'pos_store', 'pos_cashier'];
   const META = 'pos_sync_meta';
@@ -31,7 +34,7 @@
 
   // Unsent local data that cannot be merged is downloaded in the app's own
   // backup format, so it can be restored from Pengaturan. Nothing is lost silently.
-  function keepCopy(local) {
+  function keepCopy(local, why = 'Data di server sudah diubah perangkat lain.') {
     const st = local.pos_state || {};
     const data = JSON.stringify({
       format: 'POS-MOBILE-BACKUP', version: 5, products: st.products || [], sales: st.sales || [],
@@ -45,7 +48,7 @@
     a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' }));
     a.download = 'pos-konflik-' + Date.now() + '.json';
     a.click();
-    setTimeout(() => alert('Data di server sudah diubah perangkat lain. Data terbaru dari server dimuat. '
+    setTimeout(() => alert(why + ' Data terbaru dari server dimuat. '
       + 'Perubahan di perangkat ini yang belum terkirim disimpan sebagai file backup (pos-konflik-….json). '
       + 'Periksa dan catat ulang transaksi tersebut.'), 300);
   }
@@ -71,6 +74,12 @@
       if (res.status === 409) {
         const remote = await getState();
         if (canon(remote.state) !== canon(snapshot())) keepCopy(snapshot());
+        adopt(remote);
+        return;
+      }
+      if (res.status === 403 && CASHIER) {
+        const remote = await getState();
+        keepCopy(snapshot(), 'Perubahan ini hanya boleh dilakukan pemilik toko.');
         adopt(remote);
         return;
       }

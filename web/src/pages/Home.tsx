@@ -3,6 +3,7 @@ import { state } from '../store';
 import { go } from '../ui';
 import { Empty, Head, Section } from '../components/common';
 import { StatusBadge } from '../components/rows';
+import { isCashier } from '../role';
 import { productForm } from '../modals/ProductForm';
 
 export function Home() {
@@ -24,7 +25,7 @@ export function Home() {
     <div className="summary">
       {card('Penjualan hari ini', money(revenue), `${today.length} transaksi tercatat`, true)}
       {card('Pendapatan masuk', money(income), 'Uang diterima hari ini')}
-      {card('Keuntungan kotor', money(profit), 'Penjualan dikurangi modal barang')}
+      {!isCashier() && card('Keuntungan kotor', money(profit), 'Penjualan dikurangi modal barang')}
       {card('Total piutang', money(debt), 'Sisa tagihan pelanggan')}
     </div>
     <Section title="Perlu perhatian"><button onClick={() => go('products')}>Kelola produk →</button></Section>
@@ -36,11 +37,11 @@ export function Home() {
     <Section title="Aksi cepat" />
     <div className="actions">
       {action('▣', 'Mulai Kasir', () => go('pos'))}
-      {action('＋', 'Tambah Produk', () => productForm())}
-      {action('⇧', 'Stok Masuk', () => go('purchases'))}
+      {!isCashier() && action('＋', 'Tambah Produk', () => productForm())}
+      {!isCashier() && action('⇧', 'Stok Masuk', () => go('purchases'))}
       {action('◷', 'Piutang', () => go('receivables'))}
     </div>
-    <Section title="Ringkasan hari ini"><button onClick={() => go('reports')}>Lihat laporan →</button></Section>
+    <Section title="Ringkasan hari ini">{!isCashier() && <button onClick={() => go('reports')}>Lihat laporan →</button>}</Section>
     <div className="quickstats">
       <div className="mini"><small>Transaksi</small><b>{today.length}</b></div>
       <div className="mini"><small>Rata-rata</small><b>{money(today.length ? revenue / today.length : 0)}</b></div>

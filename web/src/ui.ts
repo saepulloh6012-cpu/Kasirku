@@ -2,6 +2,7 @@
 import type { ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { state } from './store';
+import { isCashier, ownerOnly } from './role';
 import { stopBarcodeScanner } from './scanner';
 import type { PageKey } from './types';
 
@@ -20,7 +21,7 @@ export const repaint = () => flushSync(paint);
 /** Draw a screen afresh without moving the navigation highlight. */
 export function show(view: PageKey) { ui.view = view; ui.revision++; repaint(); }
 export function render() { ui.draftsHistory = false; show(state.page); }
-export function go(page: PageKey) { state.page = page; render(); window.scrollTo({ top: 0, behavior: 'instant' }); }
+export function go(page: PageKey) { state.page = isCashier() && ownerOnly.includes(page) ? 'home' : page; render(); window.scrollTo({ top: 0, behavior: 'instant' }); }
 export function showDrafts(history = false) { ui.draftsHistory = history; show('drafts'); }
 
 let toastTimer = 0;
