@@ -5,6 +5,7 @@ import { closeModal, go, openModal } from '../ui';
 import { Empty, Field, Section } from '../components/common';
 import { escposData, isAndroid, rawbtUrl } from '../escpos';
 import { printBluetooth } from '../bluetooth';
+import { isIOS, shareReceipt } from '../ios-print';
 import { paperWidth, printReceipt, setPaperWidth } from '../print';
 import type { Sale } from '../types';
 
@@ -34,6 +35,10 @@ export function receipt(s: Sale) {
       <hr />
       <div style={{ textAlign: 'center' }}>Terima kasih telah berbelanja</div>
     </div>
+    {isIOS() && <div data-new>
+      <button id="iosPrint" className="primary" style={{ width: '100%', marginTop: 13 }} onClick={() => shareReceipt(s)}>Print</button>
+      <small style={{ display: 'block', textAlign: 'center', fontSize: 11, marginTop: 8, color: 'var(--muted)' }}>Pilih aplikasi printer Anda di menu Bagikan</small>
+    </div>}
     {isAndroid() && <>
       <button id="directPrint" className="primary" style={{ width: '100%', marginTop: 13 }} onClick={() => printBluetooth(escposData(s))}>Print</button>
       <a id="rawbtPrint" href="#" style={{ display: 'block', textAlign: 'center', fontSize: 11, marginTop: 8, color: 'var(--muted)' }}
