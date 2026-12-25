@@ -21,6 +21,7 @@ services:
       DATABASE_URL: postgres://pos:${POSTGRES_PASSWORD}@db:5432/pos
       POS_USER: ${POS_USER:?isi POS_USER di .env}
       POS_PASSWORD: ${POS_PASSWORD:?isi POS_PASSWORD di .env}
+      POS_SIGNUP: ${POS_SIGNUP:-}
     ports: ["127.0.0.1:8080:8080"]
 volumes:
   pgdata:

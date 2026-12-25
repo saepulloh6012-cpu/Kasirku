@@ -45,42 +45,45 @@ pub fn validate(s: &Snapshot) -> Result<(), String> {
     )
 }
 
-pub async fn version(pool: &PgPool) -> sqlx::Result<i64> {
-    sqlx::query_scalar("SELECT version FROM app_meta")
+pub async fn version(pool: &PgPool, tenant: i64) -> sqlx::Result<i64> {
+    sqlx::query_scalar("SELECT version FROM app_meta WHERE tenant_id = $1")
+        .bind(tenant)
         .fetch_one(pool)
         .await
 }
 
 // `table` is always one of the literals in this module, never user input.
-async fn read_list(tx: &mut PgConnection, table: &str) -> sqlx::Result<Vec<Value>> {
-    let sql = format!("SELECT doc FROM {table} ORDER BY seq DESC");
-    let rows: Vec<Json<Value>> = sqlx::query_scalar(&sql).fetch_all(tx).await?;
+async fn read_list(tx: &mut PgConnection, table: &str, t: i64) -> sqlx::Result<Vec<Value>> {
+    let sql = format!("SELECT doc FROM {table} WHERE tenant_id = $1 ORDER BY seq DESC");
+    let rows: Vec<Json<Value>> = sqlx::query_scalar(&sql).bind(t).fetch_all(tx).await?;
     Ok(rows.into_iter().map(|j| j.0).collect())
 }
 
-async fn write_list(tx: &mut PgConnection, table: &str, list: &[Value]) -> sqlx::Result<()> {
+async fn write_list(tx: &mut PgConnection, table: &str, list: &[Value], t_id: i64) -> sqlx::Result<()> {
     let n = list.len() as i64;
     // Newest entries are prepended by the app, so numbering from the end keeps
     // old rows untouched and only changed rows are written.
     let upsert = format!(
-        "INSERT INTO {table} AS t (seq, doc)
-         SELECT $2 - a.ord + 1, a.doc FROM jsonb_array_elements($1) WITH ORDINALITY AS a(doc, ord)
-         ON CONFLICT (seq) DO UPDATE SET doc = EXCLUDED.doc WHERE t.doc IS DISTINCT FROM EXCLUDED.doc"
+        "INSERT INTO {table} AS t (tenant_id, seq, doc)
+         SELECT $3, $2 - a.ord + 1, a.doc FROM jsonb_array_elements($1) WITH ORDINALITY AS a(doc, ord)
+         ON CONFLICT (tenant_id, seq) DO UPDATE SET doc = EXCLUDED.doc WHERE t.doc IS DISTINCT FROM EXCLUDED.doc"
     );
     sqlx::query(&upsert)
         .bind(Json(list))
         .bind(n)
+        .bind(t_id)
         .execute(&mut *tx)
         .await?;
-    let delete = format!("DELETE FROM {table} WHERE seq > $1");
-    sqlx::query(&delete).bind(n).execute(tx).await?;
+    let delete = format!("DELETE FROM {table} WHERE seq > $1 AND tenant_id = $2");
+    sqlx::query(&delete).bind(n).bind(t_id).execute(tx).await?;
     Ok(())
 }
 
-pub async fn load(pool: &PgPool) -> sqlx::Result<Versioned> {
+pub async fn load(pool: &PgPool, tenant: i64) -> sqlx::Result<Versioned> {
     let mut tx = pool.begin().await?;
     // Share lock: a concurrent save cannot interleave with these reads.
-    let m = sqlx::query("SELECT * FROM app_meta FOR SHARE")
+    let m = sqlx::query("SELECT * FROM app_meta WHERE tenant_id = $1 FOR SHARE")
+        .bind(tenant)
         .fetch_one(&mut *tx)
         .await?;
     let mut state = Snapshot {
@@ -89,21 +92,21 @@ pub async fn load(pool: &PgPool) -> sqlx::Result<Versioned> {
         ..Default::default()
     };
     if let Some(Json(mut extra)) = m.get::<Option<Json<Map<String, Value>>>, _>("state_extra") {
-        extra.insert("products".into(), read_list(&mut tx, "products").await?.into());
-        extra.insert("sales".into(), read_list(&mut tx, "sales").await?.into());
+        extra.insert("products".into(), read_list(&mut tx, "products", tenant).await?.into());
+        extra.insert("sales".into(), read_list(&mut tx, "sales", tenant).await?.into());
         if m.get("has_purchases") {
             extra.insert(
                 "purchaseHistory".into(),
-                read_list(&mut tx, "purchases").await?.into(),
+                read_list(&mut tx, "purchases", tenant).await?.into(),
             );
         }
         state.pos_state = Some(extra);
     }
     if m.get("has_drafts") {
-        state.pos_cart_drafts = Some(read_list(&mut tx, "cart_drafts").await?);
+        state.pos_cart_drafts = Some(read_list(&mut tx, "cart_drafts", tenant).await?);
     }
     if m.get("has_deleted") {
-        state.pos_deleted_drafts = Some(read_list(&mut tx, "deleted_drafts").await?);
+        state.pos_deleted_drafts = Some(read_list(&mut tx, "deleted_drafts", tenant).await?);
     }
     let version = m.get("version");
     tx.commit().await?;
@@ -116,9 +119,10 @@ pub enum Saved {
 }
 
 /// Atomically replaces the store state if nobody else saved since `base`.
-pub async fn save(pool: &PgPool, base: i64, s: Snapshot) -> sqlx::Result<Saved> {
+pub async fn save(pool: &PgPool, tenant: i64, base: i64, s: Snapshot) -> sqlx::Result<Saved> {
     let mut tx = pool.begin().await?;
-    let current: i64 = sqlx::query_scalar("SELECT version FROM app_meta FOR UPDATE")
+    let current: i64 = sqlx::query_scalar("SELECT version FROM app_meta WHERE tenant_id = $1 FOR UPDATE")
+        .bind(tenant)
         .fetch_one(&mut *tx)
         .await?;
     if current != base {
@@ -137,11 +141,11 @@ pub async fn save(pool: &PgPool, base: i64, s: Snapshot) -> sqlx::Result<Saved> 
         ("cart_drafts", &s.pos_cart_drafts),
         ("deleted_drafts", &s.pos_deleted_drafts),
     ] {
-        write_list(&mut tx, table, list.as_deref().unwrap_or_default()).await?;
+        write_list(&mut tx, table, list.as_deref().unwrap_or_default(), tenant).await?;
     }
     sqlx::query(
         "UPDATE app_meta SET version = $1, state_extra = $2, has_purchases = $3, has_drafts = $4,
-         has_deleted = $5, store = $6, cashier = $7, updated_at = now()",
+         has_deleted = $5, store = $6, cashier = $7, updated_at = now() WHERE tenant_id = $8",
     )
     .bind(current + 1)
     .bind(extra.map(Json))
@@ -150,6 +154,7 @@ pub async fn save(pool: &PgPool, base: i64, s: Snapshot) -> sqlx::Result<Saved> 
     .bind(s.pos_deleted_drafts.is_some())
     .bind(s.pos_store)
     .bind(s.pos_cashier)
+    .bind(tenant)
     .execute(&mut *tx)
     .await?;
     tx.commit().await?;

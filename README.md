@@ -31,6 +31,12 @@ DATABASE_URL=postgres://user:pass@localhost/pos POS_USER=kasir POS_PASSWORD=... 
 
 `BIND_ADDR` default `127.0.0.1:8080`. Skema database dibuat otomatis.
 
+## Multi-tenant (tahap 1)
+
+`POS_SIGNUP=1` membuka `/daftar`; tiap akun mendapat data terpisah dan trial 30 hari.
+Setelah habis, data tetap bisa dibaca tetapi server menolak simpanan baru (402).
+Akun `POS_USER` memegang data lama dan tidak kedaluwarsa. **Backup database sebelum upgrade.**
+
 ## Cetak struk thermal
 
 Di layar struk, pilih kertas **58 mm** atau **80 mm** (tersimpan per perangkat), lalu **Cetak / Simpan PDF**.
@@ -57,7 +63,7 @@ margin **Tidak ada**, skala **100%**, dan matikan header/footer.
   bila dua perangkat menyimpan bersamaan, yang terlambat ditolak. Datanya diunduh sebagai file
   backup dan **harus dicatat ulang**; tidak digabung otomatis.
 - Kalkulasi dan stok dihitung di browser, bukan divalidasi ulang di server.
-- Satu akun bersama; belum ada peran pengguna atau audit log.
+- Satu login per toko; belum ada peran pengguna, audit log, atau pembatasan percobaan login.
 - Kapasitas data tetap dibatasi `localStorage` browser (sekitar 5 MB).
 - Saat server mati, halaman yang sudah terbuka tetap bisa bertransaksi, tetapi tidak bisa dimuat ulang.
 

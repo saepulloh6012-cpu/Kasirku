@@ -28,7 +28,11 @@ async fn main() -> anyhow::Result<()> {
 
     let listener = tokio::net::TcpListener::bind(&bind).await?;
     tracing::info!("listening on http://{bind}");
-    axum::serve(listener, kasirku_server::router(pool, credentials))
+    axum::serve(listener, kasirku_server::build(
+        pool,
+        credentials,
+        env::var("POS_SIGNUP").as_deref() == Ok("1"),
+    ))
         .with_graceful_shutdown(shutdown())
         .await?;
     Ok(())

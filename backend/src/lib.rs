@@ -1,12 +1,18 @@
+pub mod accounts;
 pub mod db;
+
+use std::{
+    collections::HashMap,
+    sync::{Arc, Mutex},
+};
 
 use axum::{
     extract::{DefaultBodyLimit, Request, State},
-    http::{header, StatusCode},
+    http::{header, HeaderMap, StatusCode},
     middleware::{self, Next},
     response::{Html, IntoResponse, Response},
-    routing::get,
-    Json, Router,
+    routing::{get, post},
+    Extension, Form, Json, Router,
 };
 use base64::Engine;
 use serde::Deserialize;
@@ -25,20 +31,40 @@ struct App {
     pool: PgPool,
     /// Expected `Authorization` header; `None` disables authentication.
     auth: Option<String>,
+    /// Verified headers, so bcrypt runs once per login rather than per request.
+    seen: Arc<Mutex<HashMap<Vec<u8>, i64>>>,
 }
 
+#[derive(Clone, Copy)]
+struct Tenant(i64);
+
 pub fn router(pool: PgPool, credentials: Option<(&str, &str)>) -> Router {
+    build(pool, credentials, false)
+}
+
+/// `signup` opens `/daftar` for new tenants.
+pub fn build(pool: PgPool, credentials: Option<(&str, &str)>, signup: bool) -> Router {
     let auth = credentials.map(|(user, pass)| {
         let token = base64::engine::general_purpose::STANDARD.encode(format!("{user}:{pass}"));
         format!("Basic {token}")
     });
-    let app = App { pool, auth };
+    let app = App {
+        pool,
+        auth,
+        seen: Arc::default(),
+    };
     let protected = Router::new()
         .route("/", get(index))
         .route("/api/version", get(get_version))
         .route("/api/state", get(get_state).put(put_state))
         .layer(middleware::from_fn_with_state(app.clone(), require_auth));
-    Router::new()
+    let public = if signup {
+        Router::new()
+            .route("/daftar", post(register).get(|| async { Html(SIGNUP) }))
+    } else {
+        Router::new()
+    };
+    public
         .route("/healthz", get(health))
         .merge(protected)
         .layer(DefaultBodyLimit::max(BODY_LIMIT))
@@ -47,23 +73,90 @@ pub fn router(pool: PgPool, credentials: Option<(&str, &str)>) -> Router {
         .with_state(app)
 }
 
-async fn require_auth(State(app): State<App>, req: Request, next: Next) -> Response {
-    if let Some(expected) = &app.auth {
-        let given = req.headers().get(header::AUTHORIZATION).map(|v| v.as_bytes());
-        if !given.is_some_and(|g| bool::from(g.ct_eq(expected.as_bytes()))) {
+async fn require_auth(State(app): State<App>, mut req: Request, next: Next) -> Response {
+    let tenant = match authenticate(&app, req.headers()).await {
+        Ok(Some(id)) => id,
+        Ok(None) => {
             let challenge = [(
                 header::WWW_AUTHENTICATE,
                 "Basic realm=\"Kasirku\", charset=\"UTF-8\"",
             )];
             return (StatusCode::UNAUTHORIZED, challenge, "Unauthorized").into_response();
         }
-    }
+        Err(e) => return AppError::from(e).into_response(),
+    };
+    req.extensions_mut().insert(Tenant(tenant));
     let mut res = next.run(req).await;
     res.headers_mut().insert(
         header::CACHE_CONTROL,
         header::HeaderValue::from_static("no-store"),
     );
     res
+}
+
+async fn authenticate(app: &App, headers: &HeaderMap) -> sqlx::Result<Option<i64>> {
+    let Some(expected) = &app.auth else {
+        return Ok(Some(accounts::OWNER));
+    };
+    let Some(given) = headers.get(header::AUTHORIZATION).map(|v| v.as_bytes()) else {
+        return Ok(None);
+    };
+    if bool::from(given.ct_eq(expected.as_bytes())) {
+        return Ok(Some(accounts::OWNER));
+    }
+    if let Some(id) = app.seen.lock().expect("lock").get(given) {
+        return Ok(Some(*id));
+    }
+    let decoded = given
+        .strip_prefix(b"Basic ")
+        .and_then(|b| base64::engine::general_purpose::STANDARD.decode(b).ok())
+        .and_then(|b| String::from_utf8(b).ok());
+    let Some((user, pass)) = decoded.as_deref().and_then(|s| s.split_once(':')) else {
+        return Ok(None);
+    };
+    let id = accounts::verify(&app.pool, user, pass).await?;
+    if let Some(id) = id {
+        let mut seen = app.seen.lock().expect("lock");
+        if seen.len() >= 50_000 {
+            seen.clear();
+        }
+        seen.insert(given.to_vec(), id);
+    }
+    Ok(id)
+}
+
+const SIGNUP: &str = r#"<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Daftar Kasirku</title>
+<body style="font-family:sans-serif;max-width:320px;margin:40px auto;padding:0 16px"><h2>Daftar Kasirku</h2><p>Gratis 30 hari.</p>
+<form method="post"><p><input name="username" placeholder="Nama pengguna" required pattern="[a-z0-9_.\-]{3,32}"></p>
+<p><input name="password" type="password" placeholder="Kata sandi (min. 8)" required minlength="8" maxlength="72"></p><button>Daftar</button></form>"#;
+
+#[derive(Deserialize)]
+struct Signup {
+    username: String,
+    password: String,
+}
+
+async fn register(State(app): State<App>, Form(f): Form<Signup>) -> Result<Response, AppError> {
+    let valid_name = (3..=32).contains(&f.username.len())
+        && f.username
+            .bytes()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || b"_.-".contains(&c));
+    if !valid_name || !(8..=72).contains(&f.password.len()) {
+        return Ok((StatusCode::UNPROCESSABLE_ENTITY, "Data tidak valid").into_response());
+    }
+    // The owner's login name stays reserved.
+    let reserved = app.auth.as_ref().is_some_and(|a| {
+        base64::engine::general_purpose::STANDARD
+            .decode(&a[6..])
+            .is_ok_and(|b| {
+                b.to_ascii_lowercase()
+                    .starts_with(format!("{}:", f.username).as_bytes())
+            })
+    });
+    if reserved || !accounts::register(&app.pool, &f.username, &f.password).await? {
+        return Ok((StatusCode::CONFLICT, "Nama pengguna sudah dipakai").into_response());
+    }
+    Ok(Html(r#"<meta charset="utf-8">Akun dibuat. <a href="/">Masuk</a>"#).into_response())
 }
 
 struct AppError(sqlx::Error);
@@ -84,29 +177,40 @@ impl IntoResponse for AppError {
 }
 
 async fn health(State(app): State<App>) -> Result<&'static str, AppError> {
-    db::version(&app.pool).await?;
+    db::version(&app.pool, accounts::OWNER).await?;
     Ok("ok")
 }
 
 /// Serves the frontend with the sync adapter and current data placed before the
 /// app's own script, so the app starts with server data in localStorage.
-async fn index(State(app): State<App>) -> Result<Html<String>, AppError> {
-    let data = db::load(&app.pool).await?;
+async fn index(
+    State(app): State<App>,
+    Extension(Tenant(t)): Extension<Tenant>,
+) -> Result<Html<String>, AppError> {
+    let data = db::load(&app.pool, t).await?;
     // `<` is escaped so stored text can never terminate the script element.
     let boot = serde_json::to_string(&data)
         .expect("serializable")
         .replace('<', "\\u003c");
-    let script = format!("<script>{}</script>\n", SYNC_JS.replace("__BOOT__", &boot));
+    let script = format!("<script>{}</script>\n", SYNC_JS
+        .replace("__TENANT__", &t.to_string())
+        .replace("__BOOT__", &boot));
     let at = INDEX.find("<script>").expect("frontend has a script tag");
     Ok(Html([&INDEX[..at], &script, &INDEX[at..]].concat()))
 }
 
-async fn get_version(State(app): State<App>) -> Result<Response, AppError> {
-    Ok(Json(json!({"version": db::version(&app.pool).await?})).into_response())
+async fn get_version(
+    State(app): State<App>,
+    Extension(Tenant(t)): Extension<Tenant>,
+) -> Result<Response, AppError> {
+    Ok(Json(json!({"version": db::version(&app.pool, t).await?})).into_response())
 }
 
-async fn get_state(State(app): State<App>) -> Result<Json<db::Versioned>, AppError> {
-    Ok(Json(db::load(&app.pool).await?))
+async fn get_state(
+    State(app): State<App>,
+    Extension(Tenant(t)): Extension<Tenant>,
+) -> Result<Json<db::Versioned>, AppError> {
+    Ok(Json(db::load(&app.pool, t).await?))
 }
 
 #[derive(Deserialize)]
@@ -118,11 +222,26 @@ struct PutState {
 
 // The JSON extractor requires `Content-Type: application/json`, which forces a
 // CORS preflight for cross-site requests (no CORS is allowed).
-async fn put_state(State(app): State<App>, Json(body): Json<PutState>) -> Result<Response, AppError> {
+async fn put_state(
+    State(app): State<App>,
+    Extension(Tenant(t)): Extension<Tenant>,
+    headers: HeaderMap,
+    Json(body): Json<PutState>,
+) -> Result<Response, AppError> {
+    // A page opened under another account must never write into this one.
+    if headers
+        .get("x-tenant")
+        .is_some_and(|v| v.as_bytes() != t.to_string().as_bytes())
+    {
+        return Ok(StatusCode::FORBIDDEN.into_response());
+    }
+    if !accounts::is_active(&app.pool, t).await? {
+        return Ok(StatusCode::PAYMENT_REQUIRED.into_response());
+    }
     if let Err(message) = db::validate(&body.state) {
         return Ok((StatusCode::UNPROCESSABLE_ENTITY, Json(json!({"error": message}))).into_response());
     }
-    Ok(match db::save(&app.pool, body.base_version, body.state).await? {
+    Ok(match db::save(&app.pool, t, body.base_version, body.state).await? {
         db::Saved::Ok(version) => Json(json!({"version": version})).into_response(),
         db::Saved::Conflict(version) => (
             StatusCode::CONFLICT,

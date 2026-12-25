@@ -3,6 +3,7 @@
 (() => {
   'use strict';
   const boot = __BOOT__;
+  const TENANT = __TENANT__;
   const JSON_KEYS = ['pos_state', 'pos_cart_drafts', 'pos_deleted_drafts'];
   const KEYS = [...JSON_KEYS, 'pos_store', 'pos_cashier'];
   const META = 'pos_sync_meta';
@@ -18,7 +19,7 @@
   const stable = v => Array.isArray(v) ? v.map(stable)
     : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, stable(v[k])])) : v;
   const canon = s => JSON.stringify(stable({ ...s, pos_state: s.pos_state && { ...s.pos_state, updatedAt: 0 } }));
-  const saveMeta = () => { try { set.call(localStorage, META, JSON.stringify({ version: base, dirty })); } catch (e) {} };
+  const saveMeta = () => { try { set.call(localStorage, META, JSON.stringify({ version: base, dirty, tenant: TENANT })); } catch (e) {} };
   const apply = state => {
     for (const k of KEYS) {
       const v = state[k];
@@ -49,22 +50,32 @@
       + 'Periksa dan catat ulang transaksi tersebut.'), 300);
   }
 
+  function otherTenant() {
+    try { const m = JSON.parse(localStorage.getItem(META)); return !!m && (m.tenant || 1) !== TENANT; } catch (e) { return false; }
+  }
+
   function schedule(ms = 0) { clearTimeout(timer); timer = setTimeout(push, ms); }
 
   async function push() {
     if (busy || !dirty) return;
+    // Another account signed in on this browser: these keys are no longer ours.
+    if (otherTenant()) return location.reload();
     const state = snapshot(), sent = canon(state);
     if (sent === synced) { dirty = false; saveMeta(); return; }
     busy = true;
     try {
       const res = await fetch('/api/state', {
-        method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-Tenant': String(TENANT) },
         body: JSON.stringify({ baseVersion: base, state })
       });
       if (res.status === 409) {
         const remote = await getState();
         if (canon(remote.state) !== canon(snapshot())) keepCopy(snapshot());
         adopt(remote);
+        return;
+      }
+      if (res.status === 402) {
+        notify('Masa aktif habis. Data hanya tersimpan di perangkat ini.');
         return;
       }
       if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -116,6 +127,15 @@
   try {
     let meta = null;
     try { meta = JSON.parse(localStorage.getItem(META)); } catch (e) {}
+    // Never mix accounts: park the previous account's keys (restored when it returns).
+    const owner = meta ? meta.tenant || 1 : TENANT;
+    if (owner !== TENANT) {
+      set.call(localStorage, 'pos_parked_' + owner, JSON.stringify({ data: snapshot(), meta }));
+      KEYS.forEach(k => remove.call(localStorage, k));
+      meta = null;
+      const parked = JSON.parse(localStorage.getItem('pos_parked_' + TENANT));
+      if (parked) { apply(parked.data); meta = parked.meta; remove.call(localStorage, 'pos_parked_' + TENANT); }
+    }
     const local = snapshot();
     const unsent = local.pos_state && (!meta || meta.dirty);
     if (boot.version === 0) {
