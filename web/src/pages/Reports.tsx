@@ -13,7 +13,7 @@ export function Reports() {
   const income = state.sales.reduce((a, s) => a + receivedInRange(s, days), 0);
   const profit = filtered.reduce((a, s) => a + saleProfit(s), 0);
   const debt = filtered.reduce((a, s) => a + outstanding(s), 0);
-  const qty = filtered.reduce((a, s) => a + (s.items || []).reduce((n, i) => n + Number(i.qty || 0), 0), 0);
+  const qty = filtered.reduce((a, s) => a + (s.items || []).reduce((n, i) => n + (i.unit === 'kg' ? 1 : Number(i.qty || 0)), 0), 0); // a weighed line counts as one item
   const chart = reportChartData(filtered, period);
   const card = (label: string, value: string, sub: string, dark = false) =>
     <div className={dark ? 'card dark' : 'card'}><label>{label}</label><div className="amount">{value}</div><div className="sub">{sub}</div></div>;

@@ -33,7 +33,13 @@ export function downloadProductTemplate() {
   toast('Template CSV diunduh');
 }
 export function exportProductsCSV() {
-  download('master-produk.csv', csv([HEADER, ...state.products.map(p => [p.sku, p.name, p.cat, p.cost, p.price, p.stock])]), CSV);
+  // Extra columns only when used, so the file of a plain catalogue keeps the original six.
+  const kg = state.products.some(p => p.unit === 'kg'), unlimited = state.products.some(p => p.unlimited);
+  download('master-produk.csv', csv([
+    [...HEADER, ...(kg ? ['satuan'] : []), ...(unlimited ? ['stok_tak_terbatas'] : [])],
+    ...state.products.map(p => [p.sku, p.name, p.cat, p.cost, p.price, p.stock,
+      ...(kg ? [p.unit || ''] : []), ...(unlimited ? [p.unlimited ? 'ya' : 'tidak'] : [])]),
+  ]), CSV);
   toast('Master produk diekspor');
 }
 
@@ -91,6 +97,8 @@ export function importProductsFile(input: HTMLInputElement) {
       const at = bySku.get(key);
       const item: Product = { id: at !== undefined ? next[at].id : window.crypto?.randomUUID?.() || 'IMP-' + Date.now().toString(36) + '-' + n, sku, name, cat, price, cost, stock };
       if (get('satuan').toLowerCase() === 'kg') item.unit = 'kg';
+      const unlimited = get('stok_tak_terbatas').toLowerCase();
+      if (unlimited === 'ya') item.unlimited = true; else if (unlimited === 'tidak') item.unlimited = false;
       if (at !== undefined) { next[at] = { ...next[at], ...item }; updated++; }
       else { bySku.set(key, next.length); next.push(item); added++; }
     });

@@ -2,6 +2,7 @@ import { memo, type ReactNode } from 'react';
 import { cashierName, state, storeName } from './store';
 import { closeModal, go, toast, ui } from './ui';
 import { importProductsFile, restoreBackupFile } from './data';
+import { LOGO } from './logo';
 import { Icon, type IconName } from './components/Icon';
 import { Home } from './pages/Home';
 import { Pos } from './pages/Pos';
@@ -34,7 +35,7 @@ export function App() {
   return <>
     <div className="app">
       <header className="top">
-        <div className="brand"><div className="logo">P</div><div><b id="pageTitle">{titles[state.page]}</b><small id="storeLabel">{storeName()} · {cashierName()}</small></div></div>
+        <div className="brand"><img className="logo" src={LOGO} alt="Logo Kasirku" /><div><b id="pageTitle">{titles[state.page]}</b><small id="storeLabel">{storeName()} · {cashierName()}</small></div></div>
         <div className="topright">
           <button className="icon" onClick={() => toast('Notifikasi: semua aktivitas terbaru')} aria-label="Notifikasi"><Icon name="bell" /></button>
           <button className="icon" onClick={() => go('settings')} aria-label="Pengaturan"><Icon name="gear" /></button>

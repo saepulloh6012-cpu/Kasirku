@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { money, validQty } from '../calc';
+import { money, qtyText, validQty } from '../calc';
 import { findProduct, state } from '../store';
 import { show, toast } from '../ui';
 import { persist } from '../actions';
@@ -43,7 +43,7 @@ export function Purchases() {
     <div id="purchaseProductResults">
       {selected ? <div className="badge">Dipilih: {selected.name} · SKU {selected.sku}</div>
         : !found ? <Empty>Pilih produk dari hasil pencarian.</Empty>
-        : found.length ? found.slice(0, 20).map(p => <button key={p.id} className="secondary" style={{ width: '100%', margin: '3px 0', textAlign: 'left' }} onClick={() => select(p)}>{p.name} · {p.sku} · stok {p.unlimited ? '∞' : p.stock}</button>)
+        : found.length ? found.slice(0, 20).map(p => <button key={p.id} className="secondary" style={{ width: '100%', margin: '3px 0', textAlign: 'left' }} onClick={() => select(p)}>{p.name} · {p.sku} · stok {p.unlimited ? '∞' : qtyText(p.stock, p.unit)}</button>)
         : <Empty>Produk tidak ditemukan.</Empty>}
     </div>
     <div className="formgrid">
@@ -54,11 +54,11 @@ export function Purchases() {
     <Section title="Riwayat penerimaan"><small>{state.purchaseHistory.length} catatan</small></Section>
     {state.purchaseHistory.length ? state.purchaseHistory.slice(0, 8).map(x => <div className="listrow" key={x.id}>
       <div className="picon">📦</div>
-      <div className="grow"><b>{x.productName} · +{x.qty}</b><small>{x.supplier || 'Supplier tidak diisi'} · {x.reference || 'Tanpa referensi'} · {new Date(x.date).toLocaleDateString('id-ID')}</small></div>
+      <div className="grow"><b>{x.productName} · +{qtyText(x.qty, findProduct(x.productId)?.unit)}</b><small>{x.supplier || 'Supplier tidak diisi'} · {x.reference || 'Tanpa referensi'} · {new Date(x.date).toLocaleDateString('id-ID')}</small></div>
       <div className="right">{money(x.cost)}</div>
     </div>) : <Empty>Belum ada penerimaan stok.</Empty>}
     <Section title="Stok saat ini" />
     <VirtualList id="purchaseStockList" items={state.products} rowHeight={48} empty="Belum ada produk."
-      row={p => <div className="listrow compact-stock-row"><div className="grow"><b>{p.name}</b><small>{p.sku}</small></div><div className="right">{p.unlimited ? '∞' : p.stock + ' unit'}</div></div>} />
+      row={p => <div className="listrow compact-stock-row"><div className="grow"><b>{p.name}</b><small>{p.sku}</small></div><div className="right">{p.unlimited ? '∞' : p.unit === 'kg' ? qtyText(p.stock, p.unit) : p.stock + ' unit'}</div></div>} />
   </>;
 }

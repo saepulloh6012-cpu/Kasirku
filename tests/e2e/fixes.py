@@ -101,6 +101,23 @@ with sync_playwright() as p:
     a.click('#directPrint'); a.wait_for_timeout(500); a.click('#directPrint'); a.wait_for_timeout(500)
     printed = bytes(a.evaluate('sent')).decode('latin1')
     check('Print Bluetooth: dua kali cetak tanpa pilih ulang', printed.count('Terima kasih') == 2, printed[:80])
+    # CSV master produk menyimpan satuan kg dan stok tak terbatas; tampilan kg tidak disebut "unit".
+    catalogue = [dict(product(21, 'Gula', 2.5), unit='kg'), dict(product(22, 'Jasa', 0), unlimited=True)]
+    h.evaluate(f"products={json.dumps(catalogue)};cart=[];purchaseHistory=[];go('products')")
+    with h.expect_download() as d: h.get_by_role('button', name='Ekspor').click()
+    exported = pathlib.Path(d.value.path()).read_bytes()
+    h.evaluate("products=[]"); h.once('dialog', lambda x: x.accept())
+    h.set_input_files('#productImportFile', files=[{'name': 'p.csv', 'mimeType': 'text/csv', 'buffer': exported}])
+    h.wait_for_function('products.length > 0', timeout=3000)
+    got = h.evaluate("products.map(p=>[p.name,p.stock,p.unit||'',!!p.unlimited])")
+    check('ekspor lalu impor mempertahankan kg dan stok tak terbatas', got == [['Gula', 2.5, 'kg', False], ['Jasa', 0, '', True]], got)
+    h.evaluate("go('purchases')")
+    stock = h.locator('#purchaseStockList').text_content()
+    check('stok kg ditampilkan dalam kg', '2,5 kg' in stock and 'unit' not in stock, stock)
+    h.evaluate("sales=[{id:'K1',date:'2026-12-25T09:00:00+07:00',total:1,paid:1,items:[{id:21,name:'Gula',qty:0.25,price:4,unit:'kg'},{id:2,name:'Air',qty:2,price:1}]}];go('reports')")
+    sold = h.locator('#view .mini', has_text='Produk terjual').locator('b').inner_text()
+    check('barang timbang dihitung satu item di laporan', sold == '3 unit', sold)
+
     check('tanpa error JavaScript', not errors, errors)
     b.close()
 print(f'\n{len(failures)} gagal'); sys.exit(bool(failures))

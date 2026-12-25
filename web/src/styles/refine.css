@@ -52,3 +52,6 @@ p.badge.warn { @apply block whitespace-normal rounded-xl px-3 py-2 leading-norma
 .search input:focus, .field input:focus, .field select:focus { border-color: var(--g); box-shadow: 0 0 0 3px #087a5a26; }
 :focus-visible { outline: 2px solid #0b966c; outline-offset: 2px; }
 .top :focus-visible { outline-color: #fff; }
+
+/* Logo gambar: tanpa latar kotak bawaan. */
+.top img.logo { background: none; box-shadow: none; border: 0; padding: 0; object-fit: contain; }
