@@ -17,12 +17,15 @@ function Receivable({ s }: { s: Sale }) {
   const [amountText, setAmount] = useState(String(due));
   const [method, setMethod] = useState('Tunai');
   function save() {
-    const amount = Number(amountText), owed = outstanding(s);
+    // A sync may have replaced the sales list since this form opened.
+    const sale = state.sales.find(x => sameId(x.id, s.id));
+    if (!sale) return toast('Transaksi tidak ditemukan');
+    const amount = Number(amountText), owed = outstanding(sale);
     if (!(amount > 0) || amount > owed) return toast('Jumlah pembayaran tidak valid');
-    s.payments = s.payments || [];
-    s.payments.push({ amount, date: new Date().toISOString(), method, ...(cashierLogin() ? { by: cashierLogin()! } : {}) });
-    s.status = outstanding(s) <= 0 ? 'Lunas' : 'Belum lunas';
-    if (!persist()) { s.payments.pop(); s.status = outstanding(s) <= 0 ? 'Lunas' : 'Belum lunas'; return; }
+    sale.payments = sale.payments || [];
+    sale.payments.push({ amount, date: new Date().toISOString(), method, ...(cashierLogin() ? { by: cashierLogin()! } : {}) });
+    sale.status = outstanding(sale) <= 0 ? 'Lunas' : 'Belum lunas';
+    if (!persist()) { sale.payments.pop(); sale.status = outstanding(sale) <= 0 ? 'Lunas' : 'Belum lunas'; return; }
     closeModal(); show('receivables'); toast('Pembayaran piutang tersimpan');
   }
   return <>

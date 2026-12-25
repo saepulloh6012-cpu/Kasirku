@@ -61,7 +61,9 @@ pub fn allowed(current: &Snapshot, next: &Snapshot, user: &str) -> bool {
         let (p0, p1) = (paid(before), paid(after));
         if sale_body(before, before) != sale_body(after, before)
             || !p1.starts_with(&p0)
-            || p1[p0.len()..].iter().any(|p| number(p, "amount") <= 0.0)
+            || p1[p0.len()..].iter().any(|p| {
+                number(p, "amount") <= 0.0 || p.get("by").and_then(Value::as_str) != Some(user)
+            })
         {
             return false;
         }
@@ -89,4 +91,27 @@ pub fn allowed(current: &Snapshot, next: &Snapshot, user: &str) -> bool {
             without(before, &["stock"]) == without(after, &["stock"])
                 && (number(before, "stock") - used - number(after, "stock")).abs() < 1e-6
         })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn snapshot(payments: Value) -> Snapshot {
+        let state = json!({"products": [], "sales": [{"id": "T1", "total": 1000, "payments": payments}]});
+        Snapshot {
+            pos_state: state.as_object().cloned(),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn a_new_payment_must_carry_the_cashiers_name() {
+        let before = snapshot(json!([]));
+        let pay = |p: Value| allowed(&before, &snapshot(json!([p])), "ani");
+        assert!(pay(json!({"amount": 500, "by": "ani"})));
+        assert!(!pay(json!({"amount": 500})));
+        assert!(!pay(json!({"amount": 500, "by": "budi"})));
+    }
 }

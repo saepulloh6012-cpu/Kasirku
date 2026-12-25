@@ -180,6 +180,21 @@ with sync_playwright() as p:
     got = h.evaluate('[products[0].cost, products[0].stock]')
     check('stok masuk tanpa harga modal ditolak', got == [7000, 4], got)
 
+    # Struk lama memakai nama kasir yang menjual, bukan yang sedang masuk.
+    h.evaluate("sales=[{id:'R1',date:'2026-12-25T08:00:00+07:00',cashier:'ani',total:1000,paid:0,method:'Belum dibayar',payments:[],items:[{id:60,name:'Kecap',qty:1,price:1000}]}]")
+    h.evaluate("localStorage.setItem('pos_cashier','Budi');go('history')")
+    h.locator('#view', has_text='R1').get_by_text('R1').first.click(); h.get_by_role('button', name='Lihat / cetak struk').click()
+    text = h.locator('.receipt').inner_text()
+    check('struk menampilkan kasir yang menjual', 'ani' in text and 'Budi' not in text, text)
+
+    # Sinkronisasi bisa mengganti daftar transaksi saat form piutang masih terbuka.
+    h.click('.close'); h.evaluate("go('receivables')")
+    h.locator('#view button', has_text='Bayar').first.click()
+    h.evaluate("sales=JSON.parse(JSON.stringify(sales))")
+    h.fill('#collectAmount', '400'); h.get_by_role('button', name='Simpan pembayaran').click()
+    got = h.evaluate("[sales[0].payments.length, JSON.parse(localStorage.getItem('pos_state')).sales[0].payments.length]")
+    check('pembayaran piutang tidak hilang setelah data disegarkan', got == [1, 1], got)
+
     check('tanpa error JavaScript', not errors, errors)
     b.close()
 print(f'\n{len(failures)} gagal'); sys.exit(bool(failures))

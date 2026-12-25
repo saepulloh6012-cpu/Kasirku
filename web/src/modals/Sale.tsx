@@ -21,7 +21,7 @@ export function receipt(s: Sale) {
   openModal('Transaksi berhasil', <>
     <div className="receipt">
       <h3>{storeName()}</h3>
-      <div style={{ textAlign: 'center' }}>{cashierName()} · {new Date(s.date).toLocaleString('id-ID')}<br />Bukti transaksi · {s.id}</div>
+      <div style={{ textAlign: 'center' }}>{s.cashier || cashierName()} · {new Date(s.date).toLocaleString('id-ID')}<br />Bukti transaksi · {s.id}</div>
       <hr />
       {s.items.map((i, n) => <div className="rline" key={n}><span>{i.name} × {qtyText(i.qty, i.unit)}</span><b>{money(subtotal(i))}</b></div>)}
       <hr />

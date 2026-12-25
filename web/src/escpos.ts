@@ -22,7 +22,7 @@ export function escposData(s: Sale) {
   const rule = () => out.push('-'.repeat(width));
   const center = '\x1ba\x01', left = '\x1ba\x00';
 
-  add(storeName()); add(cashierName()); add(new Date(s.date).toLocaleString('id-ID')); add(s.id);
+  add(storeName()); add(s.cashier || cashierName()); add(new Date(s.date).toLocaleString('id-ID')); add(s.id);
   const head = out.splice(0).join('\n');
   rule();
   for (const i of s.items) row(`${i.name} x ${qtyText(i.qty, i.unit)}`, money(subtotal(i)));
