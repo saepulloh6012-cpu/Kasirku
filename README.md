@@ -4,8 +4,10 @@ POS mobile dengan backend Rust (Axum) + PostgreSQL.
 
 ## Arsitektur
 
-- `pos-mobile-v15-3-qty-first.html`: frontend asli. UI, alur, dan semua kalkulasi tetap di sini.
-- `backend/`: server Axum. HTML ditanam saat build dan dikirim dengan tambahan `static/sync.js`.
+- `web/`: frontend React + TypeScript + Tailwind. UI, alur, dan semua kalkulasi ada di sini.
+  `npm ci && npm run build` menghasilkan `web/dist/index.html` (satu file, ikut di-commit).
+- `pos-mobile-v15-3-qty-first.html`: versi lama, disimpan sebagai pembanding tes. Tidak disajikan lagi.
+- `backend/`: server Axum. `web/dist/index.html` ditanam saat build dan dikirim dengan tambahan `static/sync.js`.
 - `sync.js` menyalin data `localStorage` aplikasi ke PostgreSQL secara atomik.
 
 ## Menjalankan (Docker)
@@ -67,6 +69,9 @@ cargo build
 cd .. && DATABASE_URL=... python3 tests/e2e/regression.py   # MENGOSONGKAN database tersebut
 ```
 
-`python3 tests/e2e/fixes.py` menguji perbaikan bug frontend (tanpa server atau database).
+Setelah mengubah `web/src`, jalankan `npm run build` di `web/` sebelum `cargo build`.
+
+`python3 tests/e2e/fixes.py` menguji perbaikan bug, dan `python3 tests/e2e/edges.py` membandingkan
+versi lama dengan React untuk validasi, keyboard, dan daftar panjang (keduanya tanpa server).
 
 Gunakan database khusus tes. Tes regresi membutuhkan Playwright (Chromium) dan `psql`.

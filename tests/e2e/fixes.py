@@ -2,7 +2,7 @@
 import json, pathlib, sys
 from playwright.sync_api import sync_playwright
 
-URL = (pathlib.Path(__file__).resolve().parents[2] / 'pos-mobile-v15-3-qty-first.html').as_uri()
+URL = (pathlib.Path(__file__).resolve().parents[2] / 'web/dist/index.html').as_uri()
 failures = []
 
 def check(name, ok, detail=''):

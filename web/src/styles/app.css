@@ -1,0 +1,7 @@
+/* Design tokens and refinements come from Tailwind. Preflight is left out on purpose so
+   the existing design (legacy.css) renders exactly as before underneath. */
+@layer theme, legacy, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities) source("..");
+@import "./legacy.css" layer(legacy);
+@import "./refine.css" layer(components);

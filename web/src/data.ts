@@ -1,0 +1,170 @@
+// CSV and backup import/export, and full reset. File formats are unchanged.
+import { collected, outstanding, saleProfit } from './calc';
+import { cashierName, invalidateSearch, persistDrafts, state, storeName } from './store';
+import { closeModal, go, show, toast } from './ui';
+import { persist } from './actions';
+import type { Product } from './types';
+
+function download(name: string, content: string, type: string) {
+  const url = URL.createObjectURL(new Blob([content], { type })), a = document.createElement('a');
+  a.href = url; a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+
+/** Quote a cell, neutralising spreadsheet formulas in text values. */
+function csvCell(v: unknown, keepNumbers = false) {
+  let x = String(v ?? '');
+  if (!(keepNumbers && typeof v === 'number') && /^[\s]*[=+@\-]/.test(x)) x = "'" + x;
+  return '"' + x.replace(/"/g, '""') + '"';
+}
+const csv = (rows: unknown[][], keepNumbers = false) =>
+  '\uFEFF' + rows.map(r => r.map(v => csvCell(v, keepNumbers)).join(',')).join('\r\n');
+const CSV = 'text/csv;charset=utf-8';
+const HEADER = ['sku', 'nama', 'kategori', 'harga_modal', 'harga_jual', 'stok'];
+
+export function exportSales() {
+  download('laporan-penjualan.csv', csv([
+    ['ID', 'Tanggal', 'Pelanggan', 'Penjualan', 'Pendapatan diterima', 'Keuntungan kotor', 'Sisa piutang', 'Metode'],
+    ...state.sales.map(s => [s.id, s.date, s.customer || 'Pelanggan umum', s.total, collected(s), saleProfit(s), outstanding(s), s.method]),
+  ], true), CSV);
+}
+export function downloadProductTemplate() {
+  download('template-master-produk.csv', csv([HEADER, ['SKU-001', 'Contoh Produk', 'Makanan', 5000, 7500, 10]]), CSV);
+  toast('Template CSV diunduh');
+}
+export function exportProductsCSV() {
+  download('master-produk.csv', csv([HEADER, ...state.products.map(p => [p.sku, p.name, p.cat, p.cost, p.price, p.stock])]), CSV);
+  toast('Master produk diekspor');
+}
+
+function parseCSV(text: string) {
+  const rows: string[][] = [];
+  let row: string[] = [], cell = '', quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (quoted) {
+      if (c === '"' && text[i + 1] === '"') { cell += '"'; i++; } else if (c === '"') quoted = false; else cell += c;
+    } else if (c === '"') quoted = true;
+    else if (c === ',') { row.push(cell); cell = ''; }
+    else if (c === '\n') { row.push(cell.replace(/\r$/, '')); rows.push(row); row = []; cell = ''; }
+    else cell += c;
+  }
+  if (cell.length || row.length) { row.push(cell.replace(/\r$/, '')); rows.push(row); }
+  return rows.filter(r => r.some(v => String(v).trim()));
+}
+
+/** Read the chosen file, then clear the input so the same file can be picked again. */
+function readFile(input: HTMLInputElement, maxMb: number, tooBig: string, unreadable: string, handle: (text: string) => void, failed: string) {
+  const file = input.files?.[0];
+  if (!file) return;
+  if (file.size > maxMb * 1024 * 1024) { toast(tooBig); input.value = ''; return; }
+  const reader = new FileReader();
+  reader.onload = () => {
+    try { handle(String(reader.result || '')); }
+    catch (e) { toast((e as Error).message || failed); }
+    finally { input.value = ''; }
+  };
+  reader.onerror = () => { toast(unreadable); input.value = ''; };
+  reader.readAsText(file);
+}
+
+export function importProductsFile(input: HTMLInputElement) {
+  readFile(input, 25, 'File terlalu besar. Maksimal 25 MB per impor.', 'File tidak dapat dibaca', raw => {
+    const rows = parseCSV(raw.replace(/^\uFEFF/, ''));
+    if (rows.length < 2) throw Error('File kosong atau hanya berisi header');
+    const headers = rows.shift()!.map(x => x.trim().toLowerCase().replace(/[\s-]+/g, '_'));
+    if (new Set(headers).size !== headers.length) throw Error('Header CSV duplikat. Periksa template.');
+    const idx = (k: string) => headers.indexOf(k);
+    if (['sku', 'nama', 'harga_jual'].some(k => idx(k) < 0)) throw Error('Header wajib: sku,nama,harga_jual');
+    const next = state.products.slice();
+    const bySku = new Map(next.map((p, i) => [String(p.sku || '').trim().toLowerCase(), i]));
+    let added = 0, updated = 0, skipped = 0;
+    const seen = new Set<string>();
+    rows.forEach((r, n) => {
+      const get = (k: string) => (idx(k) < 0 ? '' : String(r[idx(k)] ?? '').trim());
+      const sku = get('sku'), name = get('nama'), price = Number(get('harga_jual'));
+      const cost = get('harga_modal') === '' ? 0 : Number(get('harga_modal'));
+      const stock = get('stok') === '' ? 0 : Number(get('stok'));
+      const cat = get('kategori') || 'Lainnya', key = sku.toLowerCase();
+      if (!sku || !name || !Number.isFinite(price) || price <= 0 || !Number.isFinite(cost) || cost < 0 || !Number.isInteger(stock) || stock < 0 || seen.has(key)) { skipped++; return; }
+      seen.add(key);
+      const at = bySku.get(key);
+      const item: Product = { id: at !== undefined ? next[at].id : window.crypto?.randomUUID?.() || 'IMP-' + Date.now().toString(36) + '-' + n, sku, name, cat, price, cost, stock };
+      if (at !== undefined) { next[at] = { ...next[at], ...item }; updated++; }
+      else { bySku.set(key, next.length); next.push(item); added++; }
+    });
+    if (!added && !updated) throw Error('Tidak ada baris valid. Periksa SKU, nama, harga jual, harga modal, dan stok.');
+    const n = (x: number) => x.toLocaleString('id-ID');
+    if (!confirm(`Pratinjau import\n\n${n(added)} produk baru\n${n(updated)} produk diperbarui\n${n(skipped)} baris dilewati\n\nLanjutkan? SKU yang sama akan diperbarui.`)) return;
+    const old = state.products;
+    state.products = next;
+    if (!persist()) { state.products = old; throw Error('Gagal menyimpan. Data lama dipertahankan. Ekspor backup atau kosongkan ruang.'); }
+    show('products'); toast(`Import selesai: ${added} baru, ${updated} diperbarui, ${skipped} dilewati`);
+  }, 'Gagal membaca file');
+}
+
+export function exportBackup() {
+  const { products, sales, purchaseHistory, cartDrafts, deletedDrafts } = state;
+  const data = { format: 'POS-MOBILE-BACKUP', version: 5, products, sales, purchaseHistory, cartDrafts, deletedDrafts,
+    settings: { store: storeName(), cashier: cashierName() }, exportedAt: new Date().toISOString() };
+  download('pos-backup-' + new Date().toISOString().slice(0, 10) + '.json', JSON.stringify(data), 'application/json');
+  toast('Backup lengkap berhasil dibuat');
+}
+
+const snapshot = () => {
+  const { products, sales, purchaseHistory, cartDrafts, deletedDrafts } = state;
+  return { products, sales, purchaseHistory, cartDrafts, deletedDrafts };
+};
+const validId = (v: unknown) => /^[A-Za-z0-9_-]{1,128}$/.test(String(v ?? ''));
+
+export function restoreBackupFile(input: HTMLInputElement) {
+  readFile(input, 100, 'File backup terlalu besar untuk dipulihkan di browser ini.', 'File backup tidak dapat dibaca', raw => {
+    const data = JSON.parse(raw);
+    if (data.format !== 'POS-MOBILE-BACKUP' || ![1, 2, 3, 4, 5].includes(Number(data.version)) || !Array.isArray(data.products) || !Array.isArray(data.sales))
+      throw Error('Format atau versi backup tidak dikenali.');
+    const badProduct = (p: any) => !p || !validId(p.id) || !p.sku || !p.name || String(p.name).length > 180 || !Number.isFinite(Number(p.price)) || Number(p.price) <= 0 || !Number.isFinite(Number(p.cost)) || Number(p.cost) < 0 || !Number.isInteger(Number(p.stock)) || Number(p.stock) < 0;
+    const badItem = (i: any) => !i || !Number.isFinite(Number(i.qty)) || Number(i.qty) <= 0 || !Number.isFinite(Number(i.price)) || Number(i.price) < 0;
+    const badSale = (s: any) => !s || !validId(s.id) || !Array.isArray(s.items) || !Number.isFinite(Number(s.total)) || Number(s.total) < 0 || s.items.some(badItem);
+    if (data.products.some(badProduct) || data.sales.some(badSale)) throw Error('Isi backup tidak lolos pemeriksaan data.');
+    const skus = new Set<string>();
+    for (const p of data.products) {
+      const k = String(p.sku).trim().toLowerCase();
+      if (skus.has(k)) throw Error('Backup memiliki SKU duplikat.');
+      skus.add(k);
+    }
+    const when = data.exportedAt ? new Date(data.exportedAt).toLocaleString('id-ID') : 'tanggal tidak diketahui';
+    if (!confirm(`Pulihkan backup dari ${when}?\n\n${data.products.length.toLocaleString('id-ID')} produk\n${data.sales.length.toLocaleString('id-ID')} transaksi\n\nData perangkat saat ini akan diganti.`)) return;
+    const old = snapshot();
+    Object.assign(state, {
+      products: data.products.map((p: any) => ({ ...p, price: Number(p.price), cost: Number(p.cost), stock: Number(p.stock) })),
+      sales: data.sales,
+      purchaseHistory: Array.isArray(data.purchaseHistory) ? data.purchaseHistory : [],
+      cartDrafts: Array.isArray(data.cartDrafts) ? data.cartDrafts : old.cartDrafts,
+      deletedDrafts: Array.isArray(data.deletedDrafts) ? data.deletedDrafts : old.deletedDrafts,
+    });
+    if (!persist()) { Object.assign(state, old); throw Error('Gagal menyimpan backup. Data lama dipertahankan.'); }
+    try {
+      localStorage.setItem('pos_cart_drafts', JSON.stringify(state.cartDrafts));
+      localStorage.setItem('pos_deleted_drafts', JSON.stringify(state.deletedDrafts));
+      if (data.settings) {
+        localStorage.setItem('pos_store', String(data.settings.store || 'Toko Sejahtera'));
+        localStorage.setItem('pos_cashier', String(data.settings.cashier || 'Admin'));
+      }
+    } catch { Object.assign(state, old); persist(); throw Error('Data utama pulih, tetapi pengaturan gagal disimpan.'); }
+    state.cart = []; state.cartDraftId = null;
+    show('settings'); toast('Backup berhasil dipulihkan');
+  }, 'Backup tidak dapat dipulihkan');
+}
+
+export function resetAllData() {
+  const old = snapshot();
+  Object.assign(state, { products: [], sales: [], purchaseHistory: [], cartDrafts: [], deletedDrafts: [] });
+  if (!persist()) { Object.assign(state, old); return; }
+  try {
+    for (const k of ['pos_cart_drafts', 'pos_deleted_drafts', 'pos_products', 'pos_sales', 'pos_store', 'pos_cashier']) localStorage.removeItem(k);
+  } catch {
+    Object.assign(state, old); persistDrafts(); persist();
+    return toast('Reset tidak selesai. Data lama dipulihkan.');
+  }
+  state.cart = []; state.cartDraftId = null; invalidateSearch(); closeModal(); go('home'); toast('Seluruh data perangkat telah direset');
+}
