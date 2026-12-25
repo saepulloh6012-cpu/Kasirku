@@ -66,6 +66,16 @@ with sync_playwright() as p:
     count = h.locator('#productListCount').inner_text()
     check('halaman Produk bisa mencari barcode', count == '1', count)
 
+    # Satuan kg: 1/4, 1/2, 1, lalu 2; stok dan total tetap presisi.
+    h.evaluate("products=[{id:9,name:'Gula',sku:'G',price:15001,cost:12000,stock:5,unit:'kg'}];cart=[];go('pos');openQtyEditor(9)")
+    h.get_by_role('button', name='¼ kg').click(); h.click('.qty-save')
+    check('1/4 kg masuk keranjang', h.evaluate('cart[0].qty') == 0.25)
+    h.evaluate('openQtyEditor(9)')
+    for _ in range(3): h.click('[aria-label="Tambah jumlah"]')
+    check('tombol tambah: 1/4, 1/2, 1, 2', h.input_value('#qtyEditorValue') == '2')
+    h.fill('#qtyEditorValue', '1,25'); h.click('.qty-save'); h.click('.cartbar .primary'); h.click('#finishSaleButton')
+    got = h.evaluate('[sales[0].total, products[0].stock]')
+    check('total dibulatkan rupiah dan stok berkurang tepat', got == [18751, 3.75], got)
     check('tanpa error JavaScript', not errors, errors)
     b.close()
 print(f'\n{len(failures)} gagal'); sys.exit(bool(failures))

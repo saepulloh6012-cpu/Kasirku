@@ -6,11 +6,25 @@ export const money = (n: unknown) =>
     .format(Number.isFinite(Number(n)) ? Number(n) : 0);
 
 export const sameId = (a: Id, b: Id) => String(a) === String(b);
-export const totalOf = (lines: CartLine[]) => lines.reduce((s, x) => s + x.price * x.qty, 0);
-export const qtyOf = (lines: CartLine[]) => lines.reduce((s, x) => s + x.qty, 0);
+/** Weighed lines are rounded to whole rupiah; whole quantities are unchanged. */
+export const lineTotal = (price: number, qty: number) => (Number.isInteger(qty) ? price * qty : Math.round(price * qty));
+export const totalOf = (lines: CartLine[]) => lines.reduce((s, x) => s + lineTotal(x.price, x.qty), 0);
+/** A weighed line counts as one item. */
+export const qtyOf = (lines: CartLine[]) => lines.reduce((s, x) => s + (x.unit === 'kg' ? 1 : x.qty), 0);
+
+// Kg is sold in quarters, which are exact in binary, so stock never drifts.
+export const validQty = (n: number, unit?: string) => Number.isInteger(unit === 'kg' ? n * 4 : n);
+export const qtyText = (n: number, unit?: string) =>
+  (Number.isInteger(n) ? String(n) : n.toLocaleString('id-ID')) + (unit === 'kg' ? ' kg' : '');
+/** Next quantity for the +/- buttons: whole steps, and 1/4, 1/2, 1 below one kilo. */
+export function stepQty(n: number, delta: number, unit?: string) {
+  if (unit !== 'kg') return n + delta;
+  if (delta > 0) return n < 0.5 ? 0.5 : n < 1 ? 1 : n + 1;
+  return n > 1 ? Math.max(1, n - 1) : n > 0.5 ? 0.5 : n > 0.25 ? 0.25 : 0;
+}
 
 export const saleCost = (s: Sale) =>
-  (s.items || []).reduce((n, i) => n + Number(i.costSnapshot ?? i.cost ?? 0) * Math.max(0, Number(i.qty || 0)), 0);
+  (s.items || []).reduce((n, i) => n + lineTotal(Number(i.costSnapshot ?? i.cost ?? 0), Math.max(0, Number(i.qty || 0))), 0);
 export const saleProfit = (s: Sale) => Number(s.total || 0) - saleCost(s);
 
 export function collected(s: Sale) {

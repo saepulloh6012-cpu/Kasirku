@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { money } from '../calc';
+import { money, validQty } from '../calc';
 import { findProduct, state } from '../store';
 import { show, toast } from '../ui';
 import { persist } from '../actions';
@@ -23,7 +23,7 @@ export function Purchases() {
   function select(p: Product) { setSelected(p); setText(p.name); setCost(String(p.cost)); }
   function save() {
     const count = Number(qty), price = Number(cost), p = selected && findProduct(selected.id);
-    if (!p || !Number.isInteger(count) || count <= 0 || !Number.isFinite(price) || price < 0)
+    if (!p || !validQty(count, p.unit) || count <= 0 || !Number.isFinite(price) || price < 0)
       return toast('Pilih produk dan periksa jumlah/harga modal');
     const oldStock = p.stock, oldCost = p.cost;
     p.stock += count; p.cost = price;
@@ -46,7 +46,7 @@ export function Purchases() {
         : <Empty>Produk tidak ditemukan.</Empty>}
     </div>
     <div className="formgrid">
-      <Field label="Jumlah masuk"><input id="purchaseQty" type="number" min={1} inputMode="numeric" value={qty} onChange={e => setQty(e.target.value)} /></Field>
+      <Field label="Jumlah masuk"><input id="purchaseQty" type="number" min={selected?.unit === 'kg' ? 0.25 : 1} step={selected?.unit === 'kg' ? 0.25 : 1} inputMode="decimal" value={qty} onChange={e => setQty(e.target.value)} /></Field>
       <Field label="Harga modal/unit"><input id="purchaseCost" type="number" min={0} inputMode="numeric" value={cost} onChange={e => setCost(e.target.value)} /></Field>
     </div>
     <button className="primary" style={{ width: '100%' }} onClick={save}>Simpan stok masuk</button>

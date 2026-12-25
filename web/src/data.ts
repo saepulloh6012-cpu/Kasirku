@@ -1,5 +1,5 @@
 // CSV and backup import/export, and full reset. File formats are unchanged.
-import { collected, outstanding, saleProfit } from './calc';
+import { collected, outstanding, saleProfit, validQty } from './calc';
 import { cashierName, invalidateSearch, persistDrafts, state, storeName } from './store';
 import { closeModal, go, show, toast } from './ui';
 import { persist } from './actions';
@@ -86,10 +86,11 @@ export function importProductsFile(input: HTMLInputElement) {
       const cost = get('harga_modal') === '' ? 0 : Number(get('harga_modal'));
       const stock = get('stok') === '' ? 0 : Number(get('stok'));
       const cat = get('kategori') || 'Lainnya', key = sku.toLowerCase();
-      if (!sku || !name || !Number.isFinite(price) || price <= 0 || !Number.isFinite(cost) || cost < 0 || !Number.isInteger(stock) || stock < 0 || seen.has(key)) { skipped++; return; }
+      if (!sku || !name || !Number.isFinite(price) || price <= 0 || !Number.isFinite(cost) || cost < 0 || !validQty(stock, get('satuan').toLowerCase() || next[bySku.get(key) ?? -1]?.unit) || stock < 0 || seen.has(key)) { skipped++; return; }
       seen.add(key);
       const at = bySku.get(key);
       const item: Product = { id: at !== undefined ? next[at].id : window.crypto?.randomUUID?.() || 'IMP-' + Date.now().toString(36) + '-' + n, sku, name, cat, price, cost, stock };
+      if (get('satuan').toLowerCase() === 'kg') item.unit = 'kg';
       if (at !== undefined) { next[at] = { ...next[at], ...item }; updated++; }
       else { bySku.set(key, next.length); next.push(item); added++; }
     });
@@ -122,7 +123,7 @@ export function restoreBackupFile(input: HTMLInputElement) {
     const data = JSON.parse(raw);
     if (data.format !== 'POS-MOBILE-BACKUP' || ![1, 2, 3, 4, 5].includes(Number(data.version)) || !Array.isArray(data.products) || !Array.isArray(data.sales))
       throw Error('Format atau versi backup tidak dikenali.');
-    const badProduct = (p: any) => !p || !validId(p.id) || !p.sku || !p.name || String(p.name).length > 180 || !Number.isFinite(Number(p.price)) || Number(p.price) <= 0 || !Number.isFinite(Number(p.cost)) || Number(p.cost) < 0 || !Number.isInteger(Number(p.stock)) || Number(p.stock) < 0;
+    const badProduct = (p: any) => !p || !validId(p.id) || !p.sku || !p.name || String(p.name).length > 180 || !Number.isFinite(Number(p.price)) || Number(p.price) <= 0 || !Number.isFinite(Number(p.cost)) || Number(p.cost) < 0 || !validQty(Number(p.stock), p.unit) || Number(p.stock) < 0;
     const badItem = (i: any) => !i || !Number.isFinite(Number(i.qty)) || Number(i.qty) <= 0 || !Number.isFinite(Number(i.price)) || Number(i.price) < 0;
     const badSale = (s: any) => !s || !validId(s.id) || !Array.isArray(s.items) || !Number.isFinite(Number(s.total)) || Number(s.total) < 0 || s.items.some(badItem);
     if (data.products.some(badProduct) || data.sales.some(badSale)) throw Error('Isi backup tidak lolos pemeriksaan data.');
