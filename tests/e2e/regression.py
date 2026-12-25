@@ -84,7 +84,12 @@ def scenario(t):
         t.wait()
         t.js("document.querySelectorAll('[data-new]').forEach(e=>e.style.display='none')")  # features the legacy UI lacks
         modal = t.js("document.getElementById('modalback').classList.contains('show')")
-        seen.append((label, norm(without_stock_rows(g.inner_text('#view')) + (g.inner_text('#modalBody') if modal else '')), norm(t.state())))
+        view = without_stock_rows(g.inner_text('#view'))
+        # Intentional difference: right after a sale the original leaves the screen behind stale
+        # (old cart and stock). Compare the receipt and the data only.
+        if label in ('struk tunai', 'struk piutang', 'draft lunas'):
+            view = ''
+        seen.append((label, norm(view + (g.inner_text('#modalBody') if modal else '')), norm(t.state())))
     def tap(name): g.locator('.pos-tap-product', has_text=name).first.click()
     see('beranda awal')
     # cart: quantity, temporary price, discount, note

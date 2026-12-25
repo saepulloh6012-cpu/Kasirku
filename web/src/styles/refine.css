@@ -123,3 +123,7 @@ html, body, .app { overscroll-behavior-y: auto; }
 .modal .pay-footer { position: sticky; bottom: 0; z-index: 2; background: #fff; box-shadow: 0 22px 0 #fff, 0 -6px 0 #fff; }
 .modal .pay-footer .totalbox { margin: 0; }
 .modal .pay-footer button.primary:last-child { position: static; box-shadow: none; }
+
+/* `hidden` membuat body/.app menjadi wadah gulir sehingga header sticky ikut tergulung; `clip` tidak. */
+html, body { overflow-x: clip; }
+.app { overflow: clip; }

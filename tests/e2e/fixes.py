@@ -195,6 +195,15 @@ with sync_playwright() as p:
     got = h.evaluate("[sales[0].payments.length, JSON.parse(localStorage.getItem('pos_state')).sales[0].payments.length]")
     check('pembayaran piutang tidak hilang setelah data disegarkan', got == [1, 1], got)
 
+    # Keranjang langsung kosong setelah bayar, dan header tetap terlihat saat digulir.
+    for width in (390, 900):
+        k = b.new_page(viewport={'width': width, 'height': 600}); k.on('pageerror', lambda e: errors.append(str(e))); k.goto(URL)
+        k.evaluate("go('pos');openQtyEditor(1)"); k.click('.qty-save'); k.locator('.cartbar button', has_text='Bayar').click(); k.click('#finishSaleButton')
+        check(f'keranjang di layar kosong setelah bayar ({width})', k.locator('.cartbar').count() == 0)
+        k.click('.close'); k.evaluate("go('pos');window.scrollTo({top:500,behavior:'instant'})"); k.wait_for_timeout(300)
+        top = k.evaluate("[scrollY, document.querySelector('header.top').getBoundingClientRect().top]")
+        check(f'header tetap muncul saat digulir ({width})', top[0] > 200 and -1 <= top[1] <= 30, top)
+
     check('tanpa error JavaScript', not errors, errors)
     b.close()
 print(f'\n{len(failures)} gagal'); sys.exit(bool(failures))

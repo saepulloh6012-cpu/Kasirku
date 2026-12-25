@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { available, money, qtyOf, totalOf, validQty } from '../calc';
 import { findProduct, state } from '../store';
-import { closeModal, openModal, toast } from '../ui';
+import { closeModal, openModal, render, toast } from '../ui';
 import { persist } from '../actions';
 import { cashierLogin } from '../role';
 import { Field } from '../components/common';
@@ -79,7 +79,7 @@ function Checkout() {
       try { localStorage.setItem('pos_cart_drafts', JSON.stringify(state.cartDrafts)); state.cartDraftId = null; }
       catch { state.cartDrafts = previous; toast('Transaksi tersimpan, tetapi draft lama belum terhapus. Hapus manual dari menu Draft.'); }
     }
-    closeModal(); receipt(sale); toast('Transaksi berhasil disimpan');
+    closeModal(); render(); receipt(sale); toast('Transaksi berhasil disimpan');
   }
 
   return <>
