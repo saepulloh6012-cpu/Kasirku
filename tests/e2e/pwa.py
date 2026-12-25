@@ -27,6 +27,8 @@ try:
         g = c.new_page(); g.on('pageerror', lambda e: errors.append(str(e))); g.on('dialog', lambda d: d.accept())
         g.goto(URL); g.evaluate('navigator.serviceWorker.ready.then(()=>1)'); g.wait_for_timeout(2500)
         g.evaluate("caches.open('kasirku-lama')")
+        found = c.new_cdp_session(g).send('Page.getAppManifest')
+        check('Chrome membaca manifest', found['url'].endswith('/manifest.webmanifest') and not found['errors'], found['url'])
         start = api(); n = len(start['state']['pos_state']['sales'])
         down(); g.reload(); g.wait_for_timeout(1000)
         check('terbuka tanpa server', g.evaluate('!!window.KASIR_CACHED && products.length > 0'))

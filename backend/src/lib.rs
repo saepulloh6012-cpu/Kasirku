@@ -279,13 +279,15 @@ async fn index(
     let boot = serde_json::to_string(&data)
         .expect("serializable")
         .replace('<', "\\u003c");
-    let script = format!("{}<script>{}</script>\n", pwa::HEAD, SYNC_JS
+    let script = format!("<script>{}</script>\n", SYNC_JS
         .replace("__TENANT__", &t.to_string())
         // Cashier names are limited to [a-z0-9_.-], so this is safe inside a script.
         .replace("__CASHIER__", &json!(me.cashier).to_string())
         .replace("__BOOT__", &boot));
     let at = INDEX.find("<script>").expect("frontend has a script tag");
-    Ok(Html([&INDEX[..at], &script, &INDEX[at..]].concat()))
+    // Chrome hanya membaca manifest di dalam <head>.
+    let head = INDEX.find("</head>").expect("frontend has a head");
+    Ok(Html([&INDEX[..head], pwa::HEAD, &INDEX[head..at], &script, &INDEX[at..]].concat()))
 }
 
 async fn get_version(

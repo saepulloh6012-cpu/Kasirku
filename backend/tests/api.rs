@@ -88,6 +88,9 @@ async fn api_contract(pool: PgPool) {
 
     // Served page: original HTML intact, stored text cannot break out of the script.
     let (_, page) = call(&app, "GET", "/", true, None).await;
+    let link = "<link rel=\"manifest\" href=\"/manifest.webmanifest\">\n";
+    assert!(page.find(link).unwrap() < page.find("</head>").unwrap());
+    let page = page.replacen(link, "", 1);
     let original = kasirku_server::INDEX;
     let at = original.find("<script>").unwrap();
     assert!(page.starts_with(&original[..at]) && page.ends_with(&original[at..]));
