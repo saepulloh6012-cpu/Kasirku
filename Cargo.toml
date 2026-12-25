@@ -1,0 +1,21 @@
+# Hanya untuk deploy ke Vercel. Server biasa/Docker tetap memakai backend/Cargo.toml.
+[package]
+name = "kasirku-vercel"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+kasirku-server = { path = "backend" }
+sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "tls-rustls-ring-webpki", "postgres", "migrate", "macros"] }
+tokio = { version = "1", features = ["full"] }
+tower = "0.5"
+vercel_runtime = { version = "2.4", features = ["axum"] }
+
+[[bin]]
+name = "axum"
+path = "api/axum.rs"
+
+[profile.release]
+codegen-units = 1
+lto = "fat"

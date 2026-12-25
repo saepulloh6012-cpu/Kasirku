@@ -41,6 +41,8 @@ struct App {
 struct Login {
     tenant: i64,
     cashier: Option<String>,
+    /// The cashier's stored hash when verified; a cached login dies with it.
+    stamp: Option<String>,
 }
 
 pub fn router(pool: PgPool, credentials: Option<(&str, &str)>) -> Router {
@@ -102,7 +104,7 @@ async fn require_auth(State(app): State<App>, mut req: Request, next: Next) -> R
 }
 
 async fn authenticate(app: &App, headers: &HeaderMap) -> sqlx::Result<Option<Login>> {
-    let owner = Login { tenant: accounts::OWNER, cashier: None };
+    let owner = Login { tenant: accounts::OWNER, cashier: None, stamp: None };
     let Some(expected) = &app.auth else {
         return Ok(Some(owner));
     };
@@ -112,8 +114,16 @@ async fn authenticate(app: &App, headers: &HeaderMap) -> sqlx::Result<Option<Log
     if bool::from(given.ct_eq(expected.as_bytes())) {
         return Ok(Some(owner));
     }
-    if let Some(login) = app.seen.lock().expect("lock").get(given) {
-        return Ok(Some(login.clone()));
+    let cached = app.seen.lock().expect("lock").get(given).cloned();
+    if let Some(login) = cached {
+        // Another instance may have removed this cashier, so ask the database.
+        let valid = match &login.cashier {
+            Some(name) => accounts::cashier_stamp(&app.pool, name).await? == login.stamp,
+            None => true,
+        };
+        if valid {
+            return Ok(Some(login));
+        }
     }
     let decoded = given
         .strip_prefix(b"Basic ")
@@ -123,12 +133,17 @@ async fn authenticate(app: &App, headers: &HeaderMap) -> sqlx::Result<Option<Log
         return Ok(None);
     };
     let login = match accounts::verify(&app.pool, user, pass).await? {
-        Some(tenant) => Some(Login { tenant, cashier: None }),
+        Some(tenant) => Some(Login { tenant, cashier: None, stamp: None }),
         None => {
             let name = user.to_lowercase();
-            accounts::verify_cashier(&app.pool, &name, pass)
-                .await?
-                .map(|tenant| Login { tenant, cashier: Some(name) })
+            let found = accounts::verify_cashier(&app.pool, &name, pass).await?;
+            match found {
+                Some(tenant) => {
+                    let stamp = accounts::cashier_stamp(&app.pool, &name).await?;
+                    Some(Login { tenant, cashier: Some(name), stamp })
+                }
+                None => None,
+            }
         }
     };
     if let Some(login) = &login {

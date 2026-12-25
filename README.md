@@ -102,3 +102,7 @@ Setelah mengubah `web/src`, jalankan `npm run build` di `web/` sebelum `cargo bu
 versi lama dengan React untuk validasi, keyboard, dan daftar panjang (keduanya tanpa server).
 
 Gunakan database khusus tes. Tes regresi membutuhkan Playwright (Chromium) dan `psql`.
+
+## Vercel + Supabase
+
+Lihat [DEPLOY-VERCEL.md](DEPLOY-VERCEL.md).

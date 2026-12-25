@@ -55,6 +55,13 @@ pub async fn verify_cashier(pool: &PgPool, user: &str, pass: &str) -> sqlx::Resu
     .await
 }
 
+pub async fn cashier_stamp(pool: &PgPool, user: &str) -> sqlx::Result<Option<String>> {
+    sqlx::query_scalar("SELECT password_hash FROM cashiers WHERE username = $1")
+        .bind(user)
+        .fetch_optional(pool)
+        .await
+}
+
 /// Cashier accounts are part of the paid plans; the original owner store always has them.
 pub async fn may_add_cashiers(pool: &PgPool, tenant: i64) -> sqlx::Result<bool> {
     sqlx::query_scalar("SELECT id = $2 OR plan <> 'basic' FROM accounts WHERE id = $1")

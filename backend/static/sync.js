@@ -87,6 +87,10 @@
         notify('Masa aktif habis. Data hanya tersimpan di perangkat ini.');
         return;
       }
+      if (res.status === 413) {
+        notify('Data terlalu besar untuk dikirim ke server. Hubungi admin dan buat backup.');
+        return;
+      }
       if (!res.ok) throw new Error('HTTP ' + res.status);
       base = (await res.json()).version;
       synced = sent;
