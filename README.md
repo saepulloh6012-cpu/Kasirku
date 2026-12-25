@@ -53,6 +53,11 @@ Di layar struk, pilih kertas **58 mm** atau **80 mm** (tersimpan per perangkat),
 Pasang printer lewat driver atau layanan cetak di sistem operasi. Di dialog cetak, pilih printer tersebut,
 margin **Tidak ada**, skala **100%**, dan matikan header/footer.
 
+## Impor CSV produk
+
+Produk dengan SKU yang sama diperbarui. Kolom yang tidak ada atau sel kosong tidak mengubah modal, stok,
+dan kategori produk lama; isi `0` untuk mengosongkan modal atau stok.
+
 ## Memindahkan data lama
 
 1. Di aplikasi lama: Pengaturan → **Backup semua data**.

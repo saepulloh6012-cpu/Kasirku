@@ -24,7 +24,7 @@ export function Purchases() {
   function select(p: Product) { setSelected(p); setPack(1); setText(p.name); setCost(String(p.cost)); }
   function save() {
     const count = Number(qty) * pack, price = Number(cost) / pack, p = selected && findProduct(selected.id);
-    if (!p || !validQty(count, p.unit) || count <= 0 || !Number.isFinite(price) || price < 0)
+    if (!p || !validQty(count, p.unit) || count <= 0 || cost.trim() === '' || !Number.isFinite(price) || price < 0)
       return toast('Pilih produk dan periksa jumlah/harga modal');
     if (p.unlimited) return toast('Produk berstok tak terbatas tidak perlu stok masuk');
     const oldStock = p.stock, oldCost = p.cost;

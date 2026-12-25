@@ -149,6 +149,37 @@ with sync_playwright() as p:
     got = h.evaluate('products.map(p=>(p.levels||[]).length)')
     check('level harga bertahan lewat CSV', got == [2, 1], got)
 
+    # CSV tanpa kolom/isi stok dan modal tidak boleh menghapus data lama.
+    def load_csv(text):
+        h.evaluate("go('products')"); h.once('dialog', lambda x: x.accept())
+        h.set_input_files('#productImportFile', files=[{'name': 'p.csv', 'mimeType': 'text/csv', 'buffer': text.encode()}])
+        h.wait_for_timeout(100); h.clock.run_for(500)
+    h.evaluate("products=[{id:41,name:'Teh',sku:'T',price:5000,cost:3000,stock:12,cat:'Minuman'}];purchaseHistory=[];cart=[]")
+    for text in ('sku,nama,harga_jual\nT,Teh,6000', 'sku,nama,harga_jual,harga_modal,stok,kategori\nT,Teh,6000,,,'):
+        load_csv(text); h.wait_for_function('products[0].price === 6000', timeout=3000)
+        got = h.evaluate('(p=>[p.price,p.cost,p.stock,p.cat])(products[0])')
+        check('impor CSV sebagian mempertahankan modal, stok, kategori', got == [6000, 3000, 12, 'Minuman'], got)
+    h.evaluate("products=[{id:42,name:'-Gula',sku:'-G',price:5000,cost:3000,stock:1}]"); h.evaluate("go('home')"); h.evaluate("go('products')")
+    with h.expect_download() as d: h.get_by_role('button', name='Ekspor').click()
+    load_csv(pathlib.Path(d.value.path()).read_text(encoding='utf-8-sig'))
+    got = h.evaluate('products.map(p=>[p.sku,p.name])')
+    check('ekspor lalu impor nama berawalan minus tidak menggandakan', got == [['-G', '-Gula']], got)
+
+    # Backup berisi nama panjang (diizinkan formulir) harus bisa dipulihkan.
+    backup = {'format': 'POS-MOBILE-BACKUP', 'version': 5, 'sales': [], 'products': [product(50, 'N' * 200, 1)]}
+    h.evaluate("go('settings')"); h.once('dialog', lambda x: x.accept())
+    h.locator('input[type=file][accept*="json"]').set_input_files(files=[{'name': 'b.json', 'mimeType': 'application/json', 'buffer': json.dumps(backup).encode()}])
+    h.wait_for_timeout(300)
+    got = h.evaluate('products.map(p=>p.name.length)')
+    check('backup dengan nama produk panjang bisa dipulihkan', got == [200], got)
+
+    # Harga modal kosong di stok masuk tidak boleh menjadi Rp0.
+    h.evaluate("products=[{id:60,name:'Kecap',sku:'KC',price:9000,cost:7000,stock:4}];purchaseHistory=[];go('purchases')")
+    h.fill('#purchaseSearch', 'Kecap'); h.clock.run_for(500)
+    h.locator('#purchaseProductResults button').first.click(); h.fill('#purchaseCost', ''); h.get_by_role('button', name='Simpan stok masuk').click()
+    got = h.evaluate('[products[0].cost, products[0].stock]')
+    check('stok masuk tanpa harga modal ditolak', got == [7000, 4], got)
+
     check('tanpa error JavaScript', not errors, errors)
     b.close()
 print(f'\n{len(failures)} gagal'); sys.exit(bool(failures))
