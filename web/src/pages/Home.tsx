@@ -14,7 +14,7 @@ export function Home() {
     .reduce((a, s) => a + (s.payments || []).filter(p => isToday(p.date)).reduce((n, p) => n + Number(p.amount || 0), 0), 0);
   const profit = today.reduce((a, s) => a + saleProfit(s), 0);
   const debt = sales.reduce((a, s) => a + outstanding(s), 0);
-  const low = products.filter(p => Number(p.stock) > 0 && Number(p.stock) <= 10).length;
+  const low = products.filter(p => !p.unlimited && Number(p.stock) > 0 && Number(p.stock) <= 10).length;
   const card = (label: string, value: string, sub: string, dark = false) =>
     <div className={dark ? 'card dark' : 'card'}><label>{label}</label><div className="amount">{value}</div><div className="sub">{sub}</div></div>;
   const action = (icon: string, label: string, run: () => void) =>
@@ -29,7 +29,7 @@ export function Home() {
     </div>
     <Section title="Perlu perhatian"><button onClick={() => go('products')}>Kelola produk →</button></Section>
     <div className="quickstats operational-alerts">
-      <button className="mini alert-tile" onClick={() => go('products')}><small>Stok habis</small><b>{products.filter(p => Number(p.stock) <= 0).length} produk</b></button>
+      <button className="mini alert-tile" onClick={() => go('products')}><small>Stok habis</small><b>{products.filter(p => !p.unlimited && Number(p.stock) <= 0).length} produk</b></button>
       <button className="mini alert-tile" onClick={() => go('products')}><small>Stok menipis (≤10)</small><b>{low} produk</b></button>
       <button className="mini alert-tile" onClick={() => go('drafts')}><small>Draft aktif</small><b>{cartDrafts.length} pesanan</b></button>
     </div>

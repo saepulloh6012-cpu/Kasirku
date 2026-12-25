@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { lineTotal, money, qtyOf, qtyText, sameId, stepQty, totalOf } from '../calc';
+import { available, lineTotal, money, qtyOf, qtyText, sameId, stepQty, totalOf } from '../calc';
 import { cashierName, findProduct, persistDrafts, state } from '../store';
 import { closeModal, go, openModal, show, toast } from '../ui';
 import { resetCartIfEmpty } from '../actions';
@@ -17,7 +17,7 @@ function changeQty(id: Id, delta: number) {
   const line = state.cart.find(x => sameId(x.id, id)), p = findProduct(id);
   if (!line || !p) return;
   const next = stepQty(line.qty, delta, line.unit);
-  if (delta > 0 && next > Number(p.stock)) return toast('Jumlah melebihi stok tersedia');
+  if (delta > 0 && next > available(p)) return toast('Jumlah melebihi stok tersedia');
   line.qty = next;
   if (line.qty <= 0) state.cart = state.cart.filter(x => !sameId(x.id, id));
   refreshCart();

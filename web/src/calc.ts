@@ -13,6 +13,9 @@ export const totalOf = (lines: CartLine[]) => lines.reduce((s, x) => s + lineTot
 export const qtyOf = (lines: CartLine[]) => lines.reduce((s, x) => s + (x.unit === 'kg' ? 1 : x.qty), 0);
 
 // Kg is sold in quarters, which are exact in binary, so stock never drifts.
+/** Sellable quantity; unlimited products never run out. */
+export const available = (p: { stock: number; unlimited?: boolean }) => (p.unlimited ? Infinity : Number(p.stock));
+
 export const validQty = (n: number, unit?: string) => Number.isInteger(unit === 'kg' ? n * 4 : n);
 export const qtyText = (n: number, unit?: string) =>
   (Number.isInteger(n) ? String(n) : n.toLocaleString('id-ID')) + (unit === 'kg' ? ' kg' : '');

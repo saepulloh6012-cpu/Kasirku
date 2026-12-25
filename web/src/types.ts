@@ -2,7 +2,7 @@ export type Id = string | number;
 
 export interface Product {
   id: Id; name: string; sku: string; price: number; cost: number; stock: number;
-  cat?: string; icon?: string; unit?: 'kg'; barcode?: string;
+  cat?: string; icon?: string; unit?: 'kg'; unlimited?: boolean; barcode?: string;
 }
 export interface CartLine {
   id: Id; name: string; sku?: string; price: number; qty: number;

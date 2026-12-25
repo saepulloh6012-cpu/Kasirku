@@ -6,14 +6,14 @@ import { showSaleDetail } from '../modals/Sale';
 import type { Product, Sale } from '../types';
 
 export function PosProductRow({ p }: { p: Product }) {
-  const available = p.stock > 0, open = () => openQtyEditor(p.id);
-  return <div className={`product compact-product pos-product pos-tap-product ${p.stock <= 0 ? 'is-out-of-stock' : ''}`}
+  const available = p.unlimited || p.stock > 0, open = () => openQtyEditor(p.id);
+  return <div className={`product compact-product pos-product pos-tap-product ${!available ? 'is-out-of-stock' : ''}`}
     role="button" tabIndex={available ? 0 : -1} aria-disabled={available ? undefined : true}
     onClick={available ? open : undefined}
     onKeyDown={available ? e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } } : undefined}
     aria-label={available ? `Atur jumlah ${p.name}` : `${p.name} stok habis`}>
-    <div className="pinfo"><b>{p.name}</b><small>{p.sku} · Stok <span className={p.stock <= 10 ? 'stocklow' : ''}>{p.stock}</span></small></div>
-    <div className="pprice"><b>{money(p.price)}</b><small>{p.stock === 0 ? 'Habis' : 'Ketuk untuk atur qty'}</small></div>
+    <div className="pinfo"><b>{p.name}</b><small>{p.sku} · Stok <span className={!p.unlimited && p.stock <= 10 ? 'stocklow' : ''}>{p.unlimited ? '∞' : p.stock}</span></small></div>
+    <div className="pprice"><b>{money(p.price)}</b><small>{!available && p.stock === 0 ? 'Habis' : 'Ketuk untuk atur qty'}</small></div>
     <span className="add" aria-hidden="true">＋</span>
   </div>;
 }
@@ -21,7 +21,7 @@ export function PosProductRow({ p }: { p: Product }) {
 export const InventoryRow = ({ p }: { p: Product }) =>
   <div className="product compact-product inventory-product">
     <div className="pinfo"><b>{p.name}</b><small>{p.sku} · Modal {money(p.cost)}</small></div>
-    <div className="pprice"><b>{money(p.price)}</b><small className={p.stock <= 10 ? 'stocklow' : ''}>Stok {p.stock}</small></div>
+    <div className="pprice"><b>{money(p.price)}</b><small className={!p.unlimited && p.stock <= 10 ? 'stocklow' : ''}>Stok {p.unlimited ? '∞' : p.stock}</small></div>
     <button className="add" onClick={() => productForm(p.id)} aria-label={`Edit ${p.name}`}>✎</button>
   </div>;
 
