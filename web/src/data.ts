@@ -1,6 +1,6 @@
 // CSV and backup import/export, and full reset. File formats are unchanged.
 import { collected, outstanding, saleProfit, validQty } from './calc';
-import { cashierName, invalidateSearch, persistDrafts, state, storeName } from './store';
+import { cashierName, demoProducts, invalidateSearch, persistDrafts, state, storeName } from './store';
 import { closeModal, go, show, toast } from './ui';
 import { persist } from './actions';
 import type { Product } from './types';
@@ -102,6 +102,16 @@ export function importProductsFile(input: HTMLInputElement) {
     if (!persist()) { state.products = old; throw Error('Gagal menyimpan. Data lama dipertahankan. Ekspor backup atau kosongkan ruang.'); }
     show('products'); toast(`Import selesai: ${added} baru, ${updated} diperbarui, ${skipped} dilewati`);
   }, 'Gagal membaca file');
+}
+
+/** Adds sample products that are not there yet; existing data is left alone. */
+export function addDemoProducts() {
+  const missing = demoProducts().filter(d => !state.products.some(p => String(p.id) === String(d.id) || String(p.sku).toLowerCase() === d.sku.toLowerCase()));
+  if (!missing.length) return toast('Data contoh sudah ada');
+  const old = state.products;
+  state.products = [...missing, ...old];
+  if (!persist()) { state.products = old; return; }
+  toast(`${missing.length} produk contoh ditambahkan`);
 }
 
 export function exportBackup() {

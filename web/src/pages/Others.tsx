@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { money, outstanding } from '../calc';
 import { cashierName, state, storeName } from '../store';
 import { go, openModal, repaint, toast } from '../ui';
-import { exportBackup, exportProductsCSV, downloadProductTemplate, resetAllData } from '../data';
+import { exportBackup, exportProductsCSV, downloadProductTemplate, resetAllData, addDemoProducts } from '../data';
 import { Empty, Field, Head, Note, Section, VirtualList } from '../components/common';
 import { ReceivableRow } from '../components/rows';
 import { Icon, type IconName } from '../components/Icon';
@@ -102,6 +102,7 @@ export function Settings() {
       <button className="tool-btn" onClick={exportProductsCSV}>Ekspor master produk</button>
       <button className="tool-btn" onClick={downloadProductTemplate}>Template produk</button>
     </div>
+    <div className="data-tools"><button className="tool-btn" onClick={addDemoProducts}>Tambah data contoh</button></div>
     <Section title="Zona reset" />
     <p className="tool-note">Reset akan menghapus seluruh produk dan riwayat transaksi dari perangkat ini. Unduh backup terlebih dahulu.</p>
     <button className="tool-btn danger-lite" style={{ width: '100%' }} onClick={() => openModal('Reset seluruh data', <ResetConfirm />)}>Reset seluruh data perangkat</button>

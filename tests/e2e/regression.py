@@ -40,11 +40,19 @@ def reset_db():
     sql('TRUNCATE products,sales,purchases,cart_drafts,deleted_drafts; UPDATE app_meta SET version=0,'
         'state_extra=NULL,has_purchases=false,has_drafts=false,has_deleted=false,store=NULL,cashier=NULL')
 
+OLD_DEMO = [dict(zip('id name sku price cost stock cat icon'.split(), r)) for r in [
+    (1, 'Air Mineral 600ml', 'AM-600', 4000, 2500, 48, 'Minuman', '💧'), (2, 'Kopi Susu Botol', 'KSB-01', 12000, 7500, 16, 'Minuman', '☕'),
+    (3, 'Roti Cokelat', 'RC-02', 8000, 4500, 22, 'Makanan', '🥐'), (4, 'Mi Instan Goreng', 'MIG-01', 3500, 2600, 60, 'Makanan', '🍜'),
+    (5, 'Sabun Mandi', 'SM-90', 5500, 3800, 7, 'Rumah Tangga', '🧼'), (6, 'Tisu Wajah', 'TW-01', 9000, 6000, 12, 'Rumah Tangga', '🧻'),
+    (7, 'Teh Melati', 'TM-01', 5000, 3000, 31, 'Minuman', '🍵'), (8, 'Keripik Kentang', 'KK-01', 11000, 7000, 0, 'Makanan', '🥔')]]
+SEED = f"if (!localStorage.getItem('pos_state')) localStorage.setItem('pos_products', {json.dumps(json.dumps(OLD_DEMO))})"
+
 class Till:
     """One browser device."""
     def __init__(self, browser, url):
         self.ctx = browser.new_context(http_credentials=CRED, viewport={'width': 390, 'height': 844},
                                        timezone_id='Asia/Jakarta', locale='id-ID', accept_downloads=True)
+        self.ctx.add_init_script(SEED)
         self.g = self.ctx.new_page(); self.errors, self.dialogs, self.downloads = [], [], []
         self.g.on('pageerror', lambda e: self.errors.append(str(e)))
         self.g.on('dialog', lambda d: (self.dialogs.append(d.message), d.accept()))
@@ -154,6 +162,9 @@ def without_change(screen):
     return re.sub(r'(Pendapatan (?:masuk|diterima)\s+Rp\s)([\d.]+)',
                   lambda m: m[0] if m[2] == '0' else m[1] + f"{int(m[2].replace('.', '')) - 2000:,}".replace(',', '.'), str(screen))
 
+def without_button(screen):
+    return str(screen).replace('Tambah data contoh\n', '')  # new in this version
+
 def server_data():
     req = urllib.request.Request(URL + '/api/state', headers={'Authorization': 'Basic a2FzaXI6cmFoYXNpYQ=='})
     return json.load(urllib.request.urlopen(req))
@@ -175,8 +186,8 @@ with sync_playwright() as p:
     try:
         old, new = Till(b, ORIGINAL), Till(b, URL)
         (a, ax), (z, zx) = scenario(old), scenario(new)
-        check(f'{len(a)} titik banding: layar identik', [(l, without_change(s)) for l, s, _ in a] == [(l, str(s)) for l, s, _ in z],
-              [x[0] for x, y in zip(a, z) if without_change(x[1]) != str(y[1])])
+        check(f'{len(a)} titik banding: layar identik', [(l, without_change(s)) for l, s, _ in a] == [(l, without_button(s)) for l, s, _ in z],
+              [x[0] for x, y in zip(a, z) if without_change(x[1]) != without_button(y[1])])
         check(f'{len(a)} titik banding: data identik', [d for *_, d in a] == [d for *_, d in z],
               [x[0] for x, y in zip(a, z) if x[2] != y[2]])
         for k in ax: check('ekspor identik: ' + k, ax[k] == zx[k])

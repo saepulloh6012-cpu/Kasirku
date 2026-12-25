@@ -5,8 +5,18 @@ from playwright.sync_api import sync_playwright
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 BUILDS = {'lama': ROOT / 'pos-mobile-v15-3-qty-first.html', 'react': ROOT / 'web/dist/index.html'}
 
+import json
+
+OLD_DEMO = [dict(zip('id name sku price cost stock cat icon'.split(), r)) for r in [
+    (1, 'Air Mineral 600ml', 'AM-600', 4000, 2500, 48, 'Minuman', '💧'), (2, 'Kopi Susu Botol', 'KSB-01', 12000, 7500, 16, 'Minuman', '☕'),
+    (3, 'Roti Cokelat', 'RC-02', 8000, 4500, 22, 'Makanan', '🥐'), (4, 'Mi Instan Goreng', 'MIG-01', 3500, 2600, 60, 'Makanan', '🍜'),
+    (5, 'Sabun Mandi', 'SM-90', 5500, 3800, 7, 'Rumah Tangga', '🧼'), (6, 'Tisu Wajah', 'TW-01', 9000, 6000, 12, 'Rumah Tangga', '🧻'),
+    (7, 'Teh Melati', 'TM-01', 5000, 3000, 31, 'Minuman', '🍵'), (8, 'Keripik Kentang', 'KK-01', 11000, 7000, 0, 'Makanan', '🥔')]]
+SEED = f"if (!localStorage.getItem('pos_state')) localStorage.setItem('pos_products', {json.dumps(json.dumps(OLD_DEMO))})"
+
 def run(browser, path):
     ctx = browser.new_context(viewport={'width': 390, 'height': 844}, timezone_id='Asia/Jakarta', locale='id-ID')
+    ctx.add_init_script(SEED)
     g = ctx.new_page(); seen, errors = [], []
     g.on('pageerror', lambda e: errors.append(str(e)))
     g.on('console', lambda m: m.type == 'error' and errors.append(m.text))

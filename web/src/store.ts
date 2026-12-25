@@ -8,7 +8,7 @@ const safeParse = <T,>(value: string | null, fallback: T): T => {
 };
 
 const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
-const demoProducts = (): Product[] => ([
+const baseDemo = (): Product[] => ([
   [1, 'Air Mineral 600ml', 'AM-600', 4000, 2500, 48, 'Minuman', '💧'],
   [2, 'Kopi Susu Botol', 'KSB-01', 12000, 7500, 16, 'Minuman', '☕'],
   [3, 'Roti Cokelat', 'RC-02', 8000, 4500, 22, 'Makanan', '🥐'],
@@ -18,6 +18,13 @@ const demoProducts = (): Product[] => ([
   [7, 'Teh Melati', 'TM-01', 5000, 3000, 31, 'Minuman', '🍵'],
   [8, 'Keripik Kentang', 'KK-01', 11000, 7000, 0, 'Makanan', '🥔'],
 ] as const).map(([id, name, sku, price, cost, stock, cat, icon]) => ({ id, name, sku, price, cost, stock, cat, icon }));
+/** Samples for selling by weight and for products without stock tracking. */
+export const demoProducts = (): Product[] => [...baseDemo(),
+  { id: 9, name: 'Gula Pasir', sku: 'GP-KG', price: 18000, cost: 15000, stock: 25, cat: 'Makanan', unit: 'kg' },
+  { id: 10, name: 'Beras Premium', sku: 'BR-KG', price: 16000, cost: 13500, stock: 50, cat: 'Makanan', unit: 'kg' },
+  { id: 11, name: 'Es Teh Manis', sku: 'ETM-01', price: 5000, cost: 2000, stock: 0, cat: 'Minuman', unlimited: true },
+  { id: 12, name: 'Jasa Bungkus Kado', sku: 'JBK-01', price: 7000, cost: 1000, stock: 0, cat: 'Lainnya', unlimited: true },
+];
 const demoSales = (): Sale[] => [
   { id: 'TRX-001', date: ago(3600000), items: [{ id: 1, name: 'Air Mineral 600ml', qty: 2, price: 4000 }], total: 8000, paid: 10000, method: 'Tunai', status: 'Selesai' },
   { id: 'TRX-002', date: ago(86400000), items: [{ id: 2, name: 'Kopi Susu Botol', qty: 1, price: 12000 }, { id: 3, name: 'Roti Cokelat', qty: 2, price: 8000 }], total: 28000, paid: 28000, method: 'QRIS', status: 'Selesai' },
