@@ -222,9 +222,15 @@ with sync_playwright() as p:
         fresh.ctx.unroute('**/api/state'); fresh.g.reload(); fresh.wait(1500)
         check('antrean bertahan setelah muat ulang', stock(server_data()['state']) == kept and stock(fresh.state()) == kept)
 
-        # conflict: stale device must not overwrite, and keeps a restorable copy
+        # two devices selling at once: both sales are kept, none doubled
         new.g.reload(); new.wait(); fresh.g.reload(); fresh.wait(); start_stock = stock(server_data()['state'])
         sell(new); sell(fresh); fresh.wait(1500)
+        check('penjualan dua perangkat digabung', stock(server_data()['state']) == start_stock - 2)
+
+        # other conflicts: stale device must not overwrite, and keeps a restorable copy
+        new.g.reload(); new.wait(); fresh.g.reload(); fresh.wait(); start_stock = stock(server_data()['state'])
+        sell(new)
+        fresh.js("products[0].price+=1; localStorage.setItem('pos_state', JSON.stringify({products,sales,purchaseHistory}))"); fresh.wait(1500)
         check('konflik tidak menimpa server', stock(server_data()['state']) == start_stock - 1)
         copy = fresh.js("JSON.parse(localStorage.getItem('pos_sync_conflict')||'null')")
         check('konflik: salinan backup tersimpan & diunduh', bool(copy) and copy['format'] == 'POS-MOBILE-BACKUP'

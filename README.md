@@ -106,3 +106,7 @@ Gunakan database khusus tes. Tes regresi membutuhkan Playwright (Chromium) dan `
 ## Vercel + Supabase
 
 Gratis: [DEPLOY-GRATIS.md](DEPLOY-GRATIS.md). Vercel (gratis hanya non-komersial): [DEPLOY-VERCEL.md](DEPLOY-VERCEL.md).
+
+## PWA dan offline
+
+Jalankan lewat server dengan HTTPS, buka sekali saat online, lalu pilih "Instal aplikasi" di Chrome. Halaman tersimpan untuk dipakai offline; transaksi dikirim saat aplikasi terbuka dan tersambung. Penjualan offline digabung otomatis dengan data server. Konflik lain (edit produk, piutang, stok masuk, draft) disimpan sebagai file backup. Jangan hapus data situs sebelum status offline/menunggu sinkron hilang.

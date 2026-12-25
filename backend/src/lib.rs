@@ -1,6 +1,7 @@
 pub mod accounts;
 pub mod cashier;
 pub mod db;
+mod pwa;
 
 use std::{
     collections::HashMap,
@@ -75,6 +76,7 @@ pub fn build(pool: PgPool, credentials: Option<(&str, &str)>, signup: bool) -> R
     };
     public
         .route("/healthz", get(health))
+        .merge(pwa::routes())
         .merge(protected)
         .layer(DefaultBodyLimit::max(BODY_LIMIT))
         .layer(CompressionLayer::new())
@@ -277,7 +279,7 @@ async fn index(
     let boot = serde_json::to_string(&data)
         .expect("serializable")
         .replace('<', "\\u003c");
-    let script = format!("<script>{}</script>\n", SYNC_JS
+    let script = format!("{}<script>{}</script>\n", pwa::HEAD, SYNC_JS
         .replace("__TENANT__", &t.to_string())
         // Cashier names are limited to [a-z0-9_.-], so this is safe inside a script.
         .replace("__CASHIER__", &json!(me.cashier).to_string())
