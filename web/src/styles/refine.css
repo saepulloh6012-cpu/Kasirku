@@ -119,3 +119,7 @@ html, body, .app { overscroll-behavior-y: auto; }
 .modal .cash-chips { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 .modal .cash-chips .chip { min-width: 0; padding-left: 2px; padding-right: 2px; font-size: 11px; white-space: nowrap; }
 .menu-grid .menu-copy small { display: block; overflow: visible; -webkit-line-clamp: unset; white-space: normal; }
+/* Kembalian dan tombol konfirmasi selalu terlihat bersama. */
+.modal .pay-footer { position: sticky; bottom: 0; z-index: 2; background: #fff; box-shadow: 0 22px 0 #fff, 0 -6px 0 #fff; }
+.modal .pay-footer .totalbox { margin: 0; }
+.modal .pay-footer button.primary:last-child { position: static; box-shadow: none; }

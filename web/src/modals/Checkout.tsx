@@ -97,8 +97,10 @@ function Checkout() {
       {[sum, ...[...new Set([10000, 20000, 50000, 100000].map(n => Math.ceil(sum / n) * n))].filter(n => n > sum).slice(0, 3)].map(n =>
         <button type="button" key={n} className={`chip ${typed === n ? 'active' : ''}`} onClick={() => setPaid(String(n))}>{n === sum ? 'Uang pas' : money(n)}</button>)}
     </div>}
+    <div className="pay-footer">
     <div className="totalbox"><div className="totalrow"><span id="balanceLabel">{cash ? 'Kembalian' : 'Sisa tagihan'}</span><strong id="change">{money(balance)}</strong></div></div>
     <button id="finishSaleButton" className="primary" style={{ width: '100%', marginTop: 13 }} disabled={saving} onClick={finish}>
       {saving ? 'Menyimpan transaksi…' : `Konfirmasi pembayaran · ${money(sum)}`}</button>
+    </div>
   </>;
 }
