@@ -1,0 +1,20 @@
+# Render paket GRATIS. Database memakai Supabase (bukan Postgres Render, yang punya masa berlaku).
+services:
+  - type: web
+    name: kasirku
+    runtime: docker
+    plan: free
+    region: singapore
+    branch: main
+    healthCheckPath: /healthz
+    envVars:
+      - key: BIND_ADDR
+        value: 0.0.0.0:10000
+      - key: DATABASE_URL
+        sync: false
+      - key: POS_USER
+        sync: false
+      - key: POS_PASSWORD
+        sync: false
+      - key: POS_SIGNUP
+        sync: false

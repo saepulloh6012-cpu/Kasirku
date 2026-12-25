@@ -105,4 +105,4 @@ Gunakan database khusus tes. Tes regresi membutuhkan Playwright (Chromium) dan `
 
 ## Vercel + Supabase
 
-Lihat [DEPLOY-VERCEL.md](DEPLOY-VERCEL.md).
+Gratis: [DEPLOY-GRATIS.md](DEPLOY-GRATIS.md). Vercel (gratis hanya non-komersial): [DEPLOY-VERCEL.md](DEPLOY-VERCEL.md).

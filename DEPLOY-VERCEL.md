@@ -28,7 +28,7 @@ Jangan memakai database produksi untuk Preview.
 Di aplikasi lama: **Pengaturan → Backup semua data**. Di Vercel: **Pulihkan backup**.
 
 ## Batasan
-- Paket Hobby Vercel hanya untuk pemakaian non-komersial. Untuk dijual, pakai **Pro**.
+- Paket gratis (Hobby) Vercel hanya untuk non-komersial. Untuk berjualan secara gratis, pakai [DEPLOY-GRATIS.md](DEPLOY-GRATIS.md).
 - Satu kali simpan maksimal 4,5 MB (seluruh data toko dikirim sekaligus).
 - Tiap perangkat yang terbuka mengecek server tiap 5 detik; ini memakan kuota invocation.
 - Session pooler membatasi jumlah koneksi. Kalau banyak toko aktif, naikkan pool size di Supabase.
