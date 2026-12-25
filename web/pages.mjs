@@ -19,6 +19,8 @@ addEventListener('DOMContentLoaded', () => {
   document.body.appendChild(b); show(); addEventListener('online', show); addEventListener('offline', show);
 });
 </script>
+<script>
+${read('install.js')}</script>
 `;
 const html = readFileSync(new URL('dist/index.html', import.meta.url), 'utf8');
 const at = html.indexOf('</head>');

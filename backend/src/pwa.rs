@@ -12,7 +12,7 @@ pub const HEAD: &str = "<link rel=\"manifest\" href=\"/manifest.webmanifest\">\n
 pub fn routes<S: Clone + Send + Sync + 'static>() -> Router<S> {
     // Versi cache berubah otomatis setiap tampilan atau skrip sinkron berubah.
     let mut h = DefaultHasher::new();
-    (crate::INDEX, crate::SYNC_JS, SW, MANIFEST).hash(&mut h);
+    (crate::INDEX, crate::SYNC_JS, crate::INSTALL_JS, SW, MANIFEST).hash(&mut h);
     let sw = SW.replace("__VERSION__", &format!("{:016x}", h.finish()));
     let file = |kind: &'static str, body: &'static [u8]| {
         get(move || async move { ([(header::CONTENT_TYPE, kind), (header::CACHE_CONTROL, "public, max-age=86400")], body) })

@@ -26,6 +26,7 @@ use tower_http::{compression::CompressionLayer, trace::TraceLayer};
 /// The built frontend (see `web/`), embedded byte-for-byte.
 pub const INDEX: &str = include_str!("../../web/dist/index.html");
 const SYNC_JS: &str = include_str!("../static/sync.js");
+const INSTALL_JS: &str = include_str!("../static/install.js");
 const BODY_LIMIT: usize = 32 * 1024 * 1024;
 
 #[derive(Clone)]
@@ -279,7 +280,7 @@ async fn index(
     let boot = serde_json::to_string(&data)
         .expect("serializable")
         .replace('<', "\\u003c");
-    let script = format!("<script>{}</script>\n", SYNC_JS
+    let script = format!("<script>{}{INSTALL_JS}</script>\n", SYNC_JS
         .replace("__TENANT__", &t.to_string())
         // Cashier names are limited to [a-z0-9_.-], so this is safe inside a script.
         .replace("__CASHIER__", &json!(me.cashier).to_string())
