@@ -85,6 +85,15 @@ with sync_playwright() as p:
     h.click('.close'); h.evaluate("go('home')")
     empty = h.locator('#view .mini', has_text='Stok habis').locator('b').inner_text()
     check('stok tak terbatas tidak dihitung habis', empty == '0 produk', empty)
+    # Android: tombol Print mengirim struk ESC/POS ke RawBT.
+    ctx3 = b.new_context(user_agent='Mozilla/5.0 (Linux; Android 14) Chrome/130 Mobile', locale='id-ID')
+    a = ctx3.new_page(); a.on('pageerror', lambda e: errors.append(str(e))); a.goto(URL)
+    a.evaluate("go('pos');openQtyEditor(1)"); a.click('.qty-save'); a.click('.cartbar .primary'); a.click('#finishSaleButton')
+    a.click('#directPrint'); href = a.get_attribute('#directPrint', 'href')
+    import base64
+    text = base64.b64decode(href[len('intent:base64,'):href.index('#Intent')]).decode('latin1')
+    check('Print Android: isi struk dan lebar 32 kolom', 'scheme=rawbt' in href and 'Air Mineral 600ml x 1' in text and 'Total' in text
+          and all(len(l.lstrip('\x1b@a\x00\x01')) <= 32 for l in text.split('\n')), text)
     check('tanpa error JavaScript', not errors, errors)
     b.close()
 print(f'\n{len(failures)} gagal'); sys.exit(bool(failures))
