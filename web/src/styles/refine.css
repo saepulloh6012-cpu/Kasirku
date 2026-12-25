@@ -64,3 +64,22 @@ html, body, .app { overscroll-behavior-y: auto; }
 .level-row { display: grid; grid-template-columns: 1.3fr .8fr 1.2fr 40px; gap: 6px; margin-bottom: 6px; }
 .level-row input { min-width: 0; width: 100%; box-sizing: border-box; min-height: 44px; font-size: 16px; padding: 0 8px; border: 1px solid var(--line); border-radius: 10px; }
 .level-row button { border: 0; border-radius: 10px; background: #fff0f0; color: #c44747; }
+
+/* Kartu bergradasi warna logo: hijau tua ke zamrud, dengan lipatan diagonal. */
+:root {
+  --brand-deep: #024433; --brand: #05694b; --brand-light: #0a8059;
+  --brand-grad: linear-gradient(135deg, var(--brand-deep) 0%, var(--brand) 55%, var(--brand-light) 100%);
+  --brand-tint: linear-gradient(145deg, #fff 15%, #dcf5ea 100%);
+}
+.app .top { background: var(--brand-grad); }
+.card { background: var(--brand-tint); border-color: #cbe9db; }
+.card.dark, .payment-highlight {
+  background:
+    linear-gradient(115deg, transparent 52%, #ffffff14 52.3%, #ffffff05 72%, transparent 72.3%),
+    linear-gradient(135deg, transparent 68%, #2fd39a2e 68.3%),
+    var(--brand-grad);
+  border-color: transparent; color: #fff;
+}
+.card.dark label, .card.dark .sub, .payment-highlight small { color: #d8f3e7; }
+.mini, .menu-tile, .action { background: var(--brand-tint); border: 1px solid #cbe9db; }
+.action i, .menu-tile:nth-child(n) .menu-symbol { background: var(--brand-grad); color: #fff; }
