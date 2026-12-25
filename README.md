@@ -67,4 +67,6 @@ cargo build
 cd .. && DATABASE_URL=... python3 tests/e2e/regression.py   # MENGOSONGKAN database tersebut
 ```
 
+`python3 tests/e2e/fixes.py` menguji perbaikan bug frontend (tanpa server atau database).
+
 Gunakan database khusus tes. Tes regresi membutuhkan Playwright (Chromium) dan `psql`.
