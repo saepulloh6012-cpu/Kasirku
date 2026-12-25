@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { available, lineTotal, money, qtyOf, qtyText, sameId, stepQty, totalOf } from '../calc';
+import { available, levelTotal, money, qtyOf, qtyText, sameId, stepQty, subtotal, totalOf } from '../calc';
 import { cashierName, findProduct, persistDrafts, state } from '../store';
 import { closeModal, go, openModal, show, toast } from '../ui';
 import { resetCartIfEmpty } from '../actions';
@@ -19,6 +19,7 @@ function changeQty(id: Id, delta: number) {
   const next = stepQty(line.qty, delta, line.unit);
   if (delta > 0 && next > available(p)) return toast('Jumlah melebihi stok tersedia');
   line.qty = next;
+  if (line.amount != null) line.amount = levelTotal(line.price, next, p.levels);
   if (line.qty <= 0) state.cart = state.cart.filter(x => !sameId(x.id, id));
   refreshCart();
 }
@@ -34,7 +35,7 @@ export function editCart() {
     {state.cart.map(x => <div className="cart-editor-row" key={x.id}>
       <div style={{ minWidth: 0 }}>
         <b style={{ display: 'block', fontSize: 13 }}>{x.name}</b>
-        <small style={{ color: 'var(--muted)' }}>{money(x.price)} / item · {money(lineTotal(x.price, x.qty))}{x.note ? ' · ' + x.note : ''}</small>
+        <small style={{ color: 'var(--muted)' }}>{money(x.price)} / item · {money(subtotal(x))}{x.note ? ' · ' + x.note : ''}</small>
         <div className="qty-control" style={{ marginTop: 7 }}>
           <button onClick={() => changeQty(x.id, -1)} aria-label="Kurangi jumlah">−</button>
           <b>{qtyText(x.qty, x.unit)}</b>

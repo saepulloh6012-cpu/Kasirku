@@ -2,11 +2,16 @@ export type Id = string | number;
 
 export interface Product {
   id: Id; name: string; sku: string; price: number; cost: number; stock: number;
-  cat?: string; icon?: string; unit?: 'kg'; unlimited?: boolean; barcode?: string;
+  cat?: string; icon?: string; unit?: string; unlimited?: boolean; barcode?: string;
+  levels?: Level[];
 }
+/** A bigger unit or a special portion: `qty` base units cost `price` together (1 dus = 40, or ¼ kg = 0.25). */
+export interface Level { name: string; qty: number; price: number }
 export interface CartLine {
   id: Id; name: string; sku?: string; price: number; qty: number;
-  basePrice?: number; unit?: 'kg'; discount?: number; note?: string;
+  basePrice?: number; unit?: string; discount?: number; note?: string;
+  /** Line total when price levels apply; otherwise price × qty. */
+  amount?: number;
 }
 export interface SaleItem extends CartLine { cost?: number; costSnapshot?: number; costEstimated?: boolean }
 export interface Payment { amount: number; date: string; method?: string }

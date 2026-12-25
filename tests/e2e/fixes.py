@@ -118,6 +118,37 @@ with sync_playwright() as p:
     sold = h.locator('#view .mini', has_text='Produk terjual').locator('b').inner_text()
     check('barang timbang dihitung satu item di laporan', sold == '3 unit', sold)
 
+    # Level harga dan satuan grosir.
+    h.evaluate("products=[{id:31,name:'Gula',sku:'GK',price:16000,cost:14000,stock:20,unit:'kg'},{id:32,name:'Mi',sku:'MI',price:3000,cost:2500,stock:100}];cart=[];sales=[]")
+    for pid, rows in ((31, [('seperempat', '0,25', '4500'), ('setengah', '0,5', '8500')]), (32, [('dus', '40', '105000')])):
+        h.evaluate("go('products')"); h.clock.run_for(500)
+        h.get_by_role('button', name='Edit ' + ('Gula' if pid == 31 else 'Mi')).click()
+        for n, row in enumerate(rows):
+            h.click('#addLevel')
+            for label, v in zip(('Nama level', 'Isi level', 'Harga level'), row): h.get_by_label(label).nth(n).fill(v)
+        h.get_by_role('button', name='Simpan produk').click()
+    def buy(pid, qty):
+        h.evaluate(f"cart=[];go('pos');openQtyEditor({pid})"); h.fill('#qtyEditorValue', qty); h.click('.qty-save')
+        return h.evaluate('cart[0].amount')
+    got = [buy(31, '0,25'), buy(31, '0,5'), buy(31, '1,75'), buy(32, '39'), buy(32, '43')]
+    check('level harga kiloan dan dus', got == [4500, 8500, 16000 + 8500 + 4500, 117000, 114000], got)
+    h.locator('.cartbar button', has_text='Bayar').click(); h.click('#finishSaleButton')
+    got = h.evaluate('[sales[0].total, products.find(p=>p.id===32).stock]')
+    check('total transaksi memakai level harga dan stok dalam satuan dasar', got == [114000, 57], got)
+    h.locator('.close').click(); h.evaluate("go('purchases')"); h.fill('#purchaseSearch', 'MI'); h.clock.run_for(500)
+    h.locator('#purchaseProductResults button').first.click(); h.select_option('#purchaseUnit', '40')
+    h.fill('#purchaseQty', '2'); h.fill('#purchaseCost', '96000'); h.get_by_role('button', name='Simpan stok masuk').click()
+    got = h.evaluate('(p=>[p.stock,p.cost])(products.find(p=>p.id===32))')
+    check('stok masuk per dus dikonversi ke pcs', got == [137, 2400], got)
+    h.evaluate("go('products')")
+    with h.expect_download() as d: h.get_by_role('button', name='Ekspor').click()
+    data = pathlib.Path(d.value.path()).read_bytes()
+    h.evaluate("products=[]"); h.once('dialog', lambda x: x.accept())
+    h.set_input_files('#productImportFile', files=[{'name': 'p.csv', 'mimeType': 'text/csv', 'buffer': data}])
+    h.wait_for_function('products.length > 0', timeout=3000)
+    got = h.evaluate('products.map(p=>(p.levels||[]).length)')
+    check('level harga bertahan lewat CSV', got == [2, 1], got)
+
     check('tanpa error JavaScript', not errors, errors)
     b.close()
 print(f'\n{len(failures)} gagal'); sys.exit(bool(failures))

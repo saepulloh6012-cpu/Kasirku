@@ -1,5 +1,5 @@
 // Pure business calculations, ported unchanged from the original application.
-import type { CartLine, Id, Period, Sale } from './types';
+import type { CartLine, Id, Level, Period, Sale } from './types';
 
 export const money = (n: unknown) =>
   new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 })
@@ -8,20 +8,50 @@ export const money = (n: unknown) =>
 export const sameId = (a: Id, b: Id) => String(a) === String(b);
 /** Weighed lines are rounded to whole rupiah; whole quantities are unchanged. */
 export const lineTotal = (price: number, qty: number) => (Number.isInteger(qty) ? price * qty : Math.round(price * qty));
-export const totalOf = (lines: CartLine[]) => lines.reduce((s, x) => s + lineTotal(x.price, x.qty), 0);
+export const subtotal = (x: CartLine) => x.amount ?? lineTotal(x.price, x.qty);
+export const totalOf = (lines: CartLine[]) => lines.reduce((s, x) => s + subtotal(x), 0);
+
+/** Units sold in grocery wholesale; '' is pieces. */
+export const UNITS = ['', 'kg', 'ons', 'gram', 'liter', 'ml', 'pack', 'bungkus', 'sachet', 'renteng', 'lusin', 'kodi', 'gross', 'rim',
+  'dus', 'karton', 'bal', 'sak', 'karung', 'peti', 'krat', 'slop', 'ikat', 'butir', 'papan', 'botol', 'kaleng', 'galon', 'jerigen', 'meter', 'roll'];
+/** Sold in quarters. */
+export const isWeighed = (unit?: string) => unit === 'kg' || unit === 'liter';
+
+/** Charges the largest levels first and the rest at the unit price. */
+export function levelTotal(price: number, qty: number, levels: Level[] = []) {
+  let rest = qty, total = 0;
+  // The unit price is itself a level of one, so 1¾ kg is 1 kg + ½ + ¼.
+  const all = levels.some(l => l.qty === 1) ? levels : [...levels, { name: '', qty: 1, price }];
+  for (const l of [...all].sort((a, b) => b.qty - a.qty)) {
+    if (!(l.qty > 0) || !(l.price >= 0)) continue;
+    const n = Math.floor(rest / l.qty);
+    total += n * l.price; rest -= n * l.qty;
+  }
+  return total + Math.round(price * rest);
+}
+
+/** "dus:40:105000|¼ kg:0.25:4000", used in the product CSV. */
+export const levelsText = (levels: Level[] = []) => levels.map(l => `${l.name}:${l.qty}:${l.price}`).join('|');
+export function parseLevels(text: string): Level[] | null {
+  const out = text.split('|').filter(x => x.trim()).map(x => {
+    const [name = '', qty, price] = x.split(':');
+    return { name: name.trim(), qty: Number(qty), price: Number(price) };
+  });
+  return out.every(l => l.name && l.qty > 0 && Number.isFinite(l.qty) && l.price > 0 && Number.isFinite(l.price)) ? out : null;
+}
 /** A weighed line counts as one item. */
-export const qtyOf = (lines: CartLine[]) => lines.reduce((s, x) => s + (x.unit === 'kg' ? 1 : x.qty), 0);
+export const qtyOf = (lines: CartLine[]) => lines.reduce((s, x) => s + (isWeighed(x.unit) ? 1 : x.qty), 0);
 
 // Kg is sold in quarters, which are exact in binary, so stock never drifts.
 /** Sellable quantity; unlimited products never run out. */
 export const available = (p: { stock: number; unlimited?: boolean }) => (p.unlimited ? Infinity : Number(p.stock));
 
-export const validQty = (n: number, unit?: string) => Number.isInteger(unit === 'kg' ? n * 4 : n);
+export const validQty = (n: number, unit?: string) => Number.isInteger(isWeighed(unit) ? n * 4 : n);
 export const qtyText = (n: number, unit?: string) =>
-  (Number.isInteger(n) ? String(n) : n.toLocaleString('id-ID')) + (unit === 'kg' ? ' kg' : '');
+  (Number.isInteger(n) ? String(n) : n.toLocaleString('id-ID')) + (unit ? ' ' + unit : '');
 /** Next quantity for the +/- buttons: whole steps, and 1/4, 1/2, 1 below one kilo. */
 export function stepQty(n: number, delta: number, unit?: string) {
-  if (unit !== 'kg') return n + delta;
+  if (!isWeighed(unit)) return n + delta;
   if (delta > 0) return n < 0.5 ? 0.5 : n < 1 ? 1 : n + 1;
   return n > 1 ? Math.max(1, n - 1) : n > 0.5 ? 0.5 : n > 0.25 ? 0.25 : 0;
 }

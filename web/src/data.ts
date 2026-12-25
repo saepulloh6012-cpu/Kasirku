@@ -1,5 +1,5 @@
 // CSV and backup import/export, and full reset. File formats are unchanged.
-import { collected, outstanding, saleProfit, validQty } from './calc';
+import { collected, levelsText, outstanding, parseLevels, saleProfit, UNITS, validQty } from './calc';
 import { cashierName, demoProducts, invalidateSearch, persistDrafts, state, storeName } from './store';
 import { closeModal, go, show, toast } from './ui';
 import { persist } from './actions';
@@ -34,11 +34,11 @@ export function downloadProductTemplate() {
 }
 export function exportProductsCSV() {
   // Extra columns only when used, so the file of a plain catalogue keeps the original six.
-  const kg = state.products.some(p => p.unit === 'kg'), unlimited = state.products.some(p => p.unlimited);
+  const units = state.products.some(p => p.unit), levels = state.products.some(p => p.levels?.length), unlimited = state.products.some(p => p.unlimited);
   download('master-produk.csv', csv([
-    [...HEADER, ...(kg ? ['satuan'] : []), ...(unlimited ? ['stok_tak_terbatas'] : [])],
+    [...HEADER, ...(units ? ['satuan'] : []), ...(levels ? ['level_harga'] : []), ...(unlimited ? ['stok_tak_terbatas'] : [])],
     ...state.products.map(p => [p.sku, p.name, p.cat, p.cost, p.price, p.stock,
-      ...(kg ? [p.unit || ''] : []), ...(unlimited ? [p.unlimited ? 'ya' : 'tidak'] : [])]),
+      ...(units ? [p.unit || ''] : []), ...(levels ? [levelsText(p.levels)] : []), ...(unlimited ? [p.unlimited ? 'ya' : 'tidak'] : [])]),
   ]), CSV);
   toast('Master produk diekspor');
 }
@@ -96,7 +96,10 @@ export function importProductsFile(input: HTMLInputElement) {
       seen.add(key);
       const at = bySku.get(key);
       const item: Product = { id: at !== undefined ? next[at].id : window.crypto?.randomUUID?.() || 'IMP-' + Date.now().toString(36) + '-' + n, sku, name, cat, price, cost, stock };
-      if (get('satuan').toLowerCase() === 'kg') item.unit = 'kg';
+      const unit = get('satuan').toLowerCase();
+      if (unit && UNITS.includes(unit)) item.unit = unit;
+      const parsed = parseLevels(get('level_harga'));
+      if (parsed?.length) item.levels = parsed;
       const unlimited = get('stok_tak_terbatas').toLowerCase();
       if (unlimited === 'ya') item.unlimited = true; else if (unlimited === 'tidak') item.unlimited = false;
       if (at !== undefined) { next[at] = { ...next[at], ...item }; updated++; }

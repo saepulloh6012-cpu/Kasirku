@@ -1,5 +1,5 @@
 // Direct printing on Android: the receipt goes as ESC/POS to the RawBT app, which drives the Bluetooth printer.
-import { money, lineTotal, outstanding, qtyText } from './calc';
+import { money, subtotal, outstanding, qtyText } from './calc';
 import { paperWidth } from './print';
 import { cashierName, storeName } from './store';
 import type { Sale } from './types';
@@ -25,7 +25,7 @@ export function escposData(s: Sale) {
   add(storeName()); add(cashierName()); add(new Date(s.date).toLocaleString('id-ID')); add(s.id);
   const head = out.splice(0).join('\n');
   rule();
-  for (const i of s.items) row(`${i.name} x ${qtyText(i.qty, i.unit)}`, money(lineTotal(i.price, i.qty)));
+  for (const i of s.items) row(`${i.name} x ${qtyText(i.qty, i.unit)}`, money(subtotal(i)));
   rule();
   row('Total', money(s.total));
   row(s.method || '', money(s.paid));

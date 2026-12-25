@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { money, qtyText, validQty } from '../calc';
+import { isWeighed, money, qtyText, validQty } from '../calc';
 import { findProduct, state } from '../store';
 import { show, toast } from '../ui';
 import { persist } from '../actions';
@@ -17,12 +17,13 @@ export function Purchases() {
   const [selected, setSelected] = useState<Product | null>(null);
   const [qty, setQty] = useState('1');
   const [cost, setCost] = useState('0');
+  const [pack, setPack] = useState(1);
   const found = useChunkedFilter<Product>(state.products, term, (p, q) => fold(`${p.name || ''} ${p.sku || ''} ${p.barcode || ''}`).includes(q));
 
-  function search(value: string) { setText(value); setTerm(fold(value.trim())); setSelected(null); }
-  function select(p: Product) { setSelected(p); setText(p.name); setCost(String(p.cost)); }
+  function search(value: string) { setText(value); setTerm(fold(value.trim())); setSelected(null); setPack(1); }
+  function select(p: Product) { setSelected(p); setPack(1); setText(p.name); setCost(String(p.cost)); }
   function save() {
-    const count = Number(qty), price = Number(cost), p = selected && findProduct(selected.id);
+    const count = Number(qty) * pack, price = Number(cost) / pack, p = selected && findProduct(selected.id);
     if (!p || !validQty(count, p.unit) || count <= 0 || !Number.isFinite(price) || price < 0)
       return toast('Pilih produk dan periksa jumlah/harga modal');
     if (p.unlimited) return toast('Produk berstok tak terbatas tidak perlu stok masuk');
@@ -46,8 +47,12 @@ export function Purchases() {
         : found.length ? found.slice(0, 20).map(p => <button key={p.id} className="secondary" style={{ width: '100%', margin: '3px 0', textAlign: 'left' }} onClick={() => select(p)}>{p.name} · {p.sku} · stok {p.unlimited ? '∞' : qtyText(p.stock, p.unit)}</button>)
         : <Empty>Produk tidak ditemukan.</Empty>}
     </div>
+    {selected?.levels?.some(l => l.qty > 1) && <Field label="Satuan masuk"><select id="purchaseUnit" value={pack}
+      onChange={e => { const n = Number(e.target.value); setPack(n); setCost(String(Math.round(selected.cost * n))); }}>
+      <option value={1}>{selected.unit || 'pcs'}</option>
+      {selected.levels.filter(l => l.qty > 1).map((l, i) => <option key={i} value={l.qty}>{l.name} (isi {l.qty})</option>)}</select></Field>}
     <div className="formgrid">
-      <Field label="Jumlah masuk"><input id="purchaseQty" type="number" min={selected?.unit === 'kg' ? 0.25 : 1} step={selected?.unit === 'kg' ? 0.25 : 1} inputMode="decimal" value={qty} onChange={e => setQty(e.target.value)} /></Field>
+      <Field label="Jumlah masuk"><input id="purchaseQty" type="number" min={isWeighed(selected?.unit) ? 0.25 : 1} step={isWeighed(selected?.unit) ? 0.25 : 1} inputMode="decimal" value={qty} onChange={e => setQty(e.target.value)} /></Field>
       <Field label="Harga modal/unit"><input id="purchaseCost" type="number" min={0} inputMode="numeric" value={cost} onChange={e => setCost(e.target.value)} /></Field>
     </div>
     <button className="primary" style={{ width: '100%' }} onClick={save}>Simpan stok masuk</button>
@@ -59,6 +64,6 @@ export function Purchases() {
     </div>) : <Empty>Belum ada penerimaan stok.</Empty>}
     <Section title="Stok saat ini" />
     <VirtualList id="purchaseStockList" items={state.products} rowHeight={48} empty="Belum ada produk."
-      row={p => <div className="listrow compact-stock-row"><div className="grow"><b>{p.name}</b><small>{p.sku}</small></div><div className="right">{p.unlimited ? '∞' : p.unit === 'kg' ? qtyText(p.stock, p.unit) : p.stock + ' unit'}</div></div>} />
+      row={p => <div className="listrow compact-stock-row"><div className="grow"><b>{p.name}</b><small>{p.sku}</small></div><div className="right">{p.unlimited ? '∞' : p.unit ? qtyText(p.stock, p.unit) : p.stock + ' unit'}</div></div>} />
   </>;
 }
