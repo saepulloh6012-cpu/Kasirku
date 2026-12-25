@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { money, qtyOf, totalOf, validQty } from '../calc';
+import { available, money, qtyOf, totalOf, validQty } from '../calc';
 import { findProduct, state } from '../store';
 import { closeModal, openModal, toast } from '../ui';
 import { persist } from '../actions';
@@ -53,7 +53,7 @@ function Checkout() {
     if (!cash && paid > sum) return toast('Pembayaran non-tunai tidak boleh melebihi total tagihan');
     for (const x of state.cart) {
       const p = findProduct(x.id);
-      if (!p || !validQty(x.qty, x.unit) || x.qty <= 0 || Number(p.stock) < x.qty) return toast('Stok berubah. Periksa kembali keranjang.');
+      if (!p || !validQty(x.qty, x.unit) || x.qty <= 0 || available(p) < x.qty) return toast('Stok berubah. Periksa kembali keranjang.');
     }
     busy.current = true; setSaving(true);
     const before = state.cart.map(x => ({ id: x.id, stock: findProduct(x.id)!.stock }));
@@ -63,7 +63,7 @@ function Checkout() {
       total: sum, paid: Math.min(paid, sum), cashTendered: cash ? paid : Math.min(paid, sum),
       change: cash ? Math.max(0, paid - sum) : 0, payments: [], method, status: paid >= sum ? 'Lunas' : 'Belum lunas',
     };
-    for (const x of state.cart) findProduct(x.id)!.stock -= x.qty;
+    for (const x of state.cart) { const p = findProduct(x.id)!; if (!p.unlimited) p.stock -= x.qty; }
     state.sales.unshift(sale);
     if (!persist()) {
       state.sales.shift();

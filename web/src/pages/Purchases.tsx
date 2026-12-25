@@ -25,6 +25,7 @@ export function Purchases() {
     const count = Number(qty), price = Number(cost), p = selected && findProduct(selected.id);
     if (!p || !validQty(count, p.unit) || count <= 0 || !Number.isFinite(price) || price < 0)
       return toast('Pilih produk dan periksa jumlah/harga modal');
+    if (p.unlimited) return toast('Produk berstok tak terbatas tidak perlu stok masuk');
     const oldStock = p.stock, oldCost = p.cost;
     p.stock += count; p.cost = price;
     const record: Purchase = { id: 'IN-' + Date.now().toString(36).toUpperCase(), date: new Date().toISOString(), productId: p.id,
@@ -42,7 +43,7 @@ export function Purchases() {
     <div id="purchaseProductResults">
       {selected ? <div className="badge">Dipilih: {selected.name} · SKU {selected.sku}</div>
         : !found ? <Empty>Pilih produk dari hasil pencarian.</Empty>
-        : found.length ? found.slice(0, 20).map(p => <button key={p.id} className="secondary" style={{ width: '100%', margin: '3px 0', textAlign: 'left' }} onClick={() => select(p)}>{p.name} · {p.sku} · stok {p.stock}</button>)
+        : found.length ? found.slice(0, 20).map(p => <button key={p.id} className="secondary" style={{ width: '100%', margin: '3px 0', textAlign: 'left' }} onClick={() => select(p)}>{p.name} · {p.sku} · stok {p.unlimited ? '∞' : p.stock}</button>)
         : <Empty>Produk tidak ditemukan.</Empty>}
     </div>
     <div className="formgrid">
@@ -58,6 +59,6 @@ export function Purchases() {
     </div>) : <Empty>Belum ada penerimaan stok.</Empty>}
     <Section title="Stok saat ini" />
     <VirtualList id="purchaseStockList" items={state.products} rowHeight={48} empty="Belum ada produk."
-      row={p => <div className="listrow compact-stock-row"><div className="grow"><b>{p.name}</b><small>{p.sku}</small></div><div className="right">{p.stock} unit</div></div>} />
+      row={p => <div className="listrow compact-stock-row"><div className="grow"><b>{p.name}</b><small>{p.sku}</small></div><div className="right">{p.unlimited ? '∞' : p.stock + ' unit'}</div></div>} />
   </>;
 }

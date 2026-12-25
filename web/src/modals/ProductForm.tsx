@@ -15,6 +15,7 @@ function ProductForm({ id, p }: { id?: Id; p?: Product }) {
   const [form, setForm] = useState({
     name: p?.name ?? '', sku: p?.sku ?? '', cat: p ? p.cat ?? 'Makanan' : 'Makanan',
     cost: String(p?.cost ?? ''), price: String(p?.price ?? ''), stock: String(p?.stock ?? ''), unit: p?.unit ?? '',
+    unlimited: p?.unlimited ? '1' : '',
   });
   const bind = (key: keyof typeof form) => ({
     value: form[key], onChange: (e: { target: { value: string } }) => setForm({ ...form, [key]: e.target.value }),
@@ -28,6 +29,7 @@ function ProductForm({ id, p }: { id?: Id; p?: Product }) {
       return toast('SKU sudah digunakan');
     const data: Product = { ...(id != null ? findProduct(id) : undefined), id: id ?? Date.now(), name, sku, price, cost, stock, cat: form.cat };
     if (form.unit === 'kg') data.unit = 'kg'; else delete data.unit;
+    if (form.unlimited) data.unlimited = true; else delete data.unlimited;
     const previous = state.products.slice();
     if (id != null) state.products = state.products.map(x => (sameId(x.id, id) ? data : x)); else state.products.unshift(data);
     invalidateSearch();
@@ -42,7 +44,9 @@ function ProductForm({ id, p }: { id?: Id; p?: Product }) {
       <Field label="Satuan"><select id="punit" {...bind('unit')}><option value="">Pcs</option><option value="kg">Kg</option></select></Field>
       <Field label="Harga modal"><input id="pcost" type="number" {...bind('cost')} /></Field>
       <Field label="Harga jual"><input id="pprice" type="number" {...bind('price')} /></Field>
-      <Field label="Stok"><input id="pstock" type="number" {...bind('stock')} /></Field>
+      <Field label="Stok"><input id="pstock" type="number" disabled={!!form.unlimited} {...bind('stock')} /></Field>
+      <Field label="Stok tak terbatas"><input id="punlimited" type="checkbox" checked={!!form.unlimited}
+        onChange={e => setForm({ ...form, unlimited: e.target.checked ? '1' : '', stock: form.stock || '0' })} /></Field>
     </div>
     <button className="primary" style={{ width: '100%' }} onClick={save}>Simpan produk</button>
   </>;
