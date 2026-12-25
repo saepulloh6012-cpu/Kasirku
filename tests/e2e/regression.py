@@ -149,6 +149,11 @@ def scenario(t):
     see('pulihkan backup'); t.go('home'); see('akhir')
     return seen, {k: norm(v) for k, v in exports.items()}
 
+def without_change(screen):
+    """Intentional difference: the original counts the Rp2.000 change of demo sale TRX-001 as income."""
+    return re.sub(r'(Pendapatan (?:masuk|diterima)\s+Rp\s)([\d.]+)',
+                  lambda m: m[0] if m[2] == '0' else m[1] + f"{int(m[2].replace('.', '')) - 2000:,}".replace(',', '.'), str(screen))
+
 def server_data():
     req = urllib.request.Request(URL + '/api/state', headers={'Authorization': 'Basic a2FzaXI6cmFoYXNpYQ=='})
     return json.load(urllib.request.urlopen(req))
@@ -170,8 +175,8 @@ with sync_playwright() as p:
     try:
         old, new = Till(b, ORIGINAL), Till(b, URL)
         (a, ax), (z, zx) = scenario(old), scenario(new)
-        check(f'{len(a)} titik banding: layar identik', [(l, s) for l, s, _ in a] == [(l, s) for l, s, _ in z],
-              [x[0] for x, y in zip(a, z) if x[1] != y[1]])
+        check(f'{len(a)} titik banding: layar identik', [(l, without_change(s)) for l, s, _ in a] == [(l, str(s)) for l, s, _ in z],
+              [x[0] for x, y in zip(a, z) if without_change(x[1]) != str(y[1])])
         check(f'{len(a)} titik banding: data identik', [d for *_, d in a] == [d for *_, d in z],
               [x[0] for x, y in zip(a, z) if x[2] != y[2]])
         for k in ax: check('ekspor identik: ' + k, ax[k] == zx[k])

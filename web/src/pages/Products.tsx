@@ -12,7 +12,7 @@ export function Products() {
   const [text, setText] = useState('');
   const [term, setTerm] = useState<string | null>(null);
   useEffect(() => { const t = setTimeout(() => setTerm(text.toLowerCase()), 100); return () => clearTimeout(t); }, [text]);
-  const rows = useChunkedFilter<Product>(state.products, term, (p, q) => (p.name + ' ' + p.sku + ' ' + p.id).toLowerCase().includes(q));
+  const rows = useChunkedFilter<Product>(state.products, term, (p, q) => (p.name + ' ' + p.sku + ' ' + (p.barcode || '') + ' ' + p.id).toLowerCase().includes(q));
   return <div className="product-page">
     <Head><button className="primary" onClick={() => productForm()}>＋ Tambah produk</button></Head>
     <div className="product-tools">

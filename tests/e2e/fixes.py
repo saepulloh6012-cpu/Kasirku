@@ -48,6 +48,24 @@ with sync_playwright() as p:
 
     g.evaluate("toast('a')"); g.clock.run_for(1500); g.evaluate("toast('b')"); g.clock.run_for(1000)
     check('notifikasi baru tidak ditutup timer lama', g.evaluate("document.getElementById('toast').classList.contains('show')"))
+    # Data lama: paid berisi uang diterima (melebihi total), ID teks vs angka, pencarian barcode.
+    old = {'products': [dict(product(7, 'Susu', 5, cost=3000), barcode='899123')],
+           'sales': [{'id': 'L1', 'date': '2026-12-25T09:00:00+07:00', 'total': 8000, 'paid': 10000, 'method': 'Tunai',
+                      'items': [{'id': '7', 'name': 'Susu', 'qty': 2, 'price': 4000}]}], 'purchaseHistory': []}
+    ctx2 = b.new_context(timezone_id='Asia/Jakarta', locale='id-ID')
+    ctx2.add_init_script(f"localStorage.setItem('pos_state', {json.dumps(json.dumps(old))})")
+    h = ctx2.new_page(); h.on('pageerror', lambda e: errors.append(str(e)))
+    h.clock.install(time='2026-12-25T10:00:00+07:00'); h.goto(URL)
+    for view, label in (('home', 'Pendapatan masuk'), ('reports', 'Pendapatan diterima')):
+        h.evaluate(f"go('{view}')")
+        got = h.locator('#view .card', has_text=label).locator('.amount').inner_text().replace('\xa0', ' ')
+        check(f'{label} tidak melebihi total transaksi', got == 'Rp 8.000', got)
+    cost = h.evaluate('sales[0].items[0].costSnapshot')
+    check('migrasi HPP cocok untuk ID teks dan angka', cost == 3000, cost)
+    h.evaluate("go('products')"); h.fill('#prodSearch', '899123'); h.clock.run_for(500)
+    count = h.locator('#productListCount').inner_text()
+    check('halaman Produk bisa mencari barcode', count == '1', count)
+
     check('tanpa error JavaScript', not errors, errors)
     b.close()
 print(f'\n{len(failures)} gagal'); sys.exit(bool(failures))

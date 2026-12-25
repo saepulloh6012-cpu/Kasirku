@@ -36,7 +36,7 @@ function load() {
   };
   // Legacy migration: estimate HPP for old rows from the current product cost.
   sales = sales.map(s => ({ ...s, items: (s.items || []).map(i => i.costSnapshot == null && i.cost == null
-    ? { ...i, costSnapshot: Number(products.find(p => p.id === i.id)?.cost || 0), costEstimated: true } : i) }));
+    ? { ...i, costSnapshot: Number(products.find(p => sameId(p.id, i.id))?.cost || 0), costEstimated: true } : i) }));
   return {
     products, sales,
     purchaseHistory: Array.isArray(st?.purchaseHistory) ? st!.purchaseHistory! : [] as Purchase[],

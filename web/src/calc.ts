@@ -34,7 +34,8 @@ export function dateInRange(date: string, days: number | null) {
 
 export function receivedInRange(s: Sale, days: number | null) {
   let n = 0;
-  if (dateInRange(s.date, days)) n += Math.max(0, Number(s.paid || 0));
+  // Old records may store the cash handed over in `paid`; change is not income.
+  if (dateInRange(s.date, days)) n += Math.min(Math.max(0, Number(s.total || 0)), Math.max(0, Number(s.paid || 0)));
   for (const p of s.payments || []) if (dateInRange(p.date, days)) n += Math.max(0, Number(p.amount || 0));
   return n;
 }
