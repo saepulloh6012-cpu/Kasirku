@@ -2,6 +2,7 @@ import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { reportChartData } from './calc';
 import { exportSales } from './data';
+import { preparePrint } from './print';
 import { openQtyEditor } from './modals/QtyEditor';
 import { state } from './store';
 import { closeModal, go, onPaint, render, repaint, toast } from './ui';
@@ -15,6 +16,8 @@ Object.assign(window, { render, go, toast, openQtyEditor, exportSales, reportCha
 const root = createRoot(document.getElementById('root')!);
 onPaint(() => root.render(<App />));
 repaint();
+
+window.addEventListener('beforeprint', preparePrint); // also covers the browser's own print menu
 
 document.addEventListener('keydown', e => {
   const back = document.getElementById('modalback')!;

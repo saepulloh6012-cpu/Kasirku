@@ -259,18 +259,6 @@ button:disabled{cursor:not-allowed;opacity:.48}
  html{scroll-behavior:auto}
  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
-@media print{
- @page{margin:10mm}
- body{background:#fff!important}
- body *{visibility:hidden!important}
- #modalback.show,#modalback.show .modal,#modalback.show #modalBody,#modalback.show .receipt,#modalback.show .receipt *{visibility:visible!important}
- #modalback.show{position:absolute!important;inset:0!important;display:block!important;background:#fff!important;padding:0!important;backdrop-filter:none!important}
- #modalback.show .modal{position:static!important;width:100%!important;max-height:none!important;overflow:visible!important;box-shadow:none!important;padding:0!important;border-radius:0!important}
- #modalback.show .modalhead,#modalback.show #modalBody>button{display:none!important}
- #modalback.show .receipt{border:0!important;padding:0!important;color:#000!important}
-}
-
-
 /* V14.1 cashier quantity editor and resumable drafts */
 .qty-editor{padding:4px 0 2px}
 .qty-product{display:flex;align-items:center;gap:12px;padding:12px 0 18px;border-bottom:1px solid var(--line)}

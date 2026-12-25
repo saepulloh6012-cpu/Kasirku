@@ -74,6 +74,7 @@ def scenario(t):
     g, seen = t.g, []
     def see(label):
         t.wait()
+        t.js("document.querySelectorAll('[data-new]').forEach(e=>e.style.display='none')")  # features the legacy UI lacks
         modal = t.js("document.getElementById('modalback').classList.contains('show')")
         seen.append((label, norm(g.inner_text('#view') + (g.inner_text('#modalBody') if modal else '')), norm(t.state())))
     def tap(name): g.locator('.pos-tap-product', has_text=name).first.click()

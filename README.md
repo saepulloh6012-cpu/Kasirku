@@ -31,6 +31,12 @@ DATABASE_URL=postgres://user:pass@localhost/pos POS_USER=kasir POS_PASSWORD=... 
 
 `BIND_ADDR` default `127.0.0.1:8080`. Skema database dibuat otomatis.
 
+## Cetak struk thermal
+
+Di layar struk, pilih kertas **58 mm** atau **80 mm** (tersimpan per perangkat), lalu **Cetak / Simpan PDF**.
+Pasang printer lewat driver atau layanan cetak di sistem operasi. Di dialog cetak, pilih printer tersebut,
+margin **Tidak ada**, skala **100%**, dan matikan header/footer.
+
 ## Memindahkan data lama
 
 1. Di aplikasi lama: Pengaturan → **Backup semua data**.

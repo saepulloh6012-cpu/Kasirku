@@ -1,8 +1,19 @@
+import { useState } from 'react';
 import { collected, money, outstanding } from '../calc';
 import { cashierName, state, storeName } from '../store';
 import { closeModal, go, openModal } from '../ui';
-import { Empty, Section } from '../components/common';
+import { Empty, Field, Section } from '../components/common';
+import { paperWidth, printReceipt, setPaperWidth } from '../print';
 import type { Sale } from '../types';
+
+function PaperSelect() {
+  const [paper, setPaper] = useState(paperWidth);
+  return <div data-new>
+    <Field label="Kertas printer thermal"><select id="paperWidth" value={paper}
+      onChange={e => { setPaperWidth(e.target.value); setPaper(paperWidth()); }}>
+      <option value="58">58 mm</option><option value="80">80 mm</option></select></Field>
+  </div>;
+}
 
 export function receipt(s: Sale) {
   openModal('Transaksi berhasil', <>
@@ -22,7 +33,8 @@ export function receipt(s: Sale) {
       <div style={{ textAlign: 'center' }}>Terima kasih telah berbelanja</div>
     </div>
     <button className="primary" style={{ width: '100%', marginTop: 13 }} onClick={() => { closeModal(); go('home'); }}>Selesai</button>
-    <button className="secondary" style={{ width: '100%', marginTop: 8 }} onClick={() => window.print()}>Cetak / Simpan PDF</button>
+    <button className="secondary" style={{ width: '100%', marginTop: 8 }} onClick={printReceipt}>Cetak / Simpan PDF</button>
+    <PaperSelect />
   </>);
 }
 
