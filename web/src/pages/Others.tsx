@@ -1,3 +1,5 @@
+import { isIOS } from '../ios-print';
+import { canBluetooth, connectPrinter, printerConnected } from '../bluetooth';
 import { useState } from 'react';
 import { money, outstanding } from '../calc';
 import { cashierName, state, storeName } from '../store';
@@ -83,6 +85,19 @@ function ResetConfirm() {
   </>;
 }
 
+function PrinterSetting() {
+  const [ready, setReady] = useState(printerConnected);
+  return <div data-new>
+    <Section title="Printer Bluetooth" />
+    <button id="connectPrinter" className="tool-btn primary-lite" style={{ width: '100%' }}
+      onClick={async () => { await connectPrinter(); setReady(printerConnected()); }}>
+      {ready ? '✓ Printer tersambung · ganti/cek lagi' : 'Hubungkan printer'}</button>
+    <p className="tool-note">{isIOS() && !canBluetooth()
+      ? 'iPhone/iPad: Safari tidak bisa mencetak Bluetooth langsung. Pasang aplikasi Bluefy, buka alamat Kasirku di sana, lalu hubungkan printer BLE. Data Bluefy terpisah dari Safari: unduh backup di sini, pulihkan di Bluefy.'
+      : 'Nyalakan printer, lalu hubungkan sebelum berjualan. Setelah aplikasi ditutup atau dimuat ulang, hubungkan lagi.'}</p>
+  </div>;
+}
+
 export function Settings() {
   const [store, setStore] = useState(storeName);
   const [cashier, setCashier] = useState(cashierName);
@@ -99,6 +114,7 @@ export function Settings() {
     <button className="primary" style={{ width: '100%' }} onClick={save}>Simpan pengaturan</button>
     <Head />
     {hasServer() && <CashierAccounts />}
+    <PrinterSetting />
     <Section title="Backup & pemulihan data" />
     <div className="data-tools">
       <button className="tool-btn primary-lite" onClick={exportBackup}>↓ Backup semua data</button>

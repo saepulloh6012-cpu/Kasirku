@@ -1,4 +1,5 @@
 // Prints straight from the browser. Classic (SPP) printers go through Web Serial, BLE printers through Web Bluetooth.
+import { isIOS } from './ios-print';
 import { toast } from './ui';
 
 type Send = (bytes: Uint8Array) => Promise<void>;
@@ -38,18 +39,25 @@ async function connectBle(bluetooth: any): Promise<Send> {
   };
 }
 
-export async function printBluetooth(data: string) {
+export const canBluetooth = () => { const n = navigator as any; return !!(n.serial || n.bluetooth); };
+export const printerConnected = () => !!send;
+const IOS_HELP = 'Safari iPhone tidak mendukung Bluetooth. Buka Kasirku lewat aplikasi Bluefy (printer BLE).';
+
+/** Hubungkan sekali; cetak berikutnya langsung memakai printer ini. */
+export const connectPrinter = () => printBluetooth('\x1b@', true);
+
+export async function printBluetooth(data: string, connecting = false) {
   if (busy) return;
   const { serial, bluetooth } = navigator as any;
-  if (!serial && !bluetooth) return toast('Browser ini belum mendukung Bluetooth. Pakai Chrome atau RawBT.');
+  if (!serial && !bluetooth) return toast(isIOS() ? IOS_HELP : 'Browser ini belum mendukung Bluetooth. Pakai Chrome atau RawBT.');
   busy = true;
   try {
     send ??= serial && !(preferBle && bluetooth) ? await connectSerial(serial) : await connectBle(bluetooth);
     await send(Uint8Array.from(data, c => c.charCodeAt(0)));
-    toast('Struk dikirim ke printer');
+    toast(connecting ? 'Printer tersambung' : 'Struk dikirim ke printer');
   } catch {
     send = null;
     preferBle = !preferBle; // the next tap searches the other kind of printer
-    toast('Printer belum tersambung. Nyalakan printer, lalu ketuk Print lagi.');
+    toast(`Printer belum tersambung. Nyalakan printer, lalu ketuk ${connecting ? 'Hubungkan' : 'Print'} lagi.`);
   } finally { busy = false; }
 }
