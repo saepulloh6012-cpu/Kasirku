@@ -1,0 +1,70 @@
+# Kasirku
+
+POS mobile dengan backend Rust (Axum) + PostgreSQL.
+
+## Arsitektur
+
+- `pos-mobile-v15-3-qty-first.html`: frontend asli. UI, alur, dan semua kalkulasi tetap di sini.
+- `backend/`: server Axum. HTML ditanam saat build dan dikirim dengan tambahan `static/sync.js`.
+- `sync.js` menyalin data `localStorage` aplikasi ke PostgreSQL secara atomik.
+
+## Menjalankan (Docker)
+
+```bash
+cp .env.example .env   # isi password
+docker compose up -d --build
+```
+
+Buka http://localhost:8080 dan masuk dengan `POS_USER` / `POS_PASSWORD`.
+
+Untuk akses dari ponsel atau jaringan lain, pasang reverse proxy **HTTPS** di depannya.
+Basic Auth tanpa HTTPS tidak aman, dan kamera barcode hanya aktif di HTTPS atau localhost.
+
+## Tanpa Docker
+
+```bash
+cd backend
+DATABASE_URL=postgres://user:pass@localhost/pos POS_USER=kasir POS_PASSWORD=... cargo run --release
+```
+
+`BIND_ADDR` default `127.0.0.1:8080`. Skema database dibuat otomatis.
+
+## Memindahkan data lama
+
+1. Di aplikasi lama: Pengaturan → **Backup semua data**.
+2. Di aplikasi baru: Pengaturan → **Pulihkan backup**.
+
+## API
+
+| Method | Path | Fungsi |
+|---|---|---|
+| GET | `/healthz` | cek server dan database (tanpa login) |
+| GET | `/api/version` | versi data |
+| GET | `/api/state` | seluruh data |
+| PUT | `/api/state` | `{baseVersion, state}`; 409 bila versi usang, 422 bila bentuk data salah |
+
+## Batasan
+
+- Dirancang untuk **satu kasir aktif pada satu waktu**. Perangkat lain tersegarkan otomatis, tetapi
+  bila dua perangkat menyimpan bersamaan, yang terlambat ditolak. Datanya diunduh sebagai file
+  backup dan **harus dicatat ulang**; tidak digabung otomatis.
+- Kalkulasi dan stok dihitung di browser, bukan divalidasi ulang di server.
+- Satu akun bersama; belum ada peran pengguna atau audit log.
+- Kapasitas data tetap dibatasi `localStorage` browser (sekitar 5 MB).
+- Saat server mati, halaman yang sudah terbuka tetap bisa bertransaksi, tetapi tidak bisa dimuat ulang.
+
+## Backup database
+
+```bash
+docker compose exec db pg_dump -U pos pos > pos.sql
+```
+
+## Tes
+
+```bash
+cd backend && DATABASE_URL=... cargo test          # kontrak API
+cargo build
+cd .. && DATABASE_URL=... python3 tests/e2e/regression.py   # MENGOSONGKAN database tersebut
+```
+
+Gunakan database khusus tes. Tes regresi membutuhkan Playwright (Chromium) dan `psql`.

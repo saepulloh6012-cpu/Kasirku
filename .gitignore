@@ -1,0 +1,3 @@
+/backend/target/
+.env
+__pycache__/
