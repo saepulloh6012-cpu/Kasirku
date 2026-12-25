@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { collected, money, outstanding } from '../calc';
+import { collected, lineTotal, money, outstanding, qtyText } from '../calc';
 import { cashierName, state, storeName } from '../store';
 import { closeModal, go, openModal } from '../ui';
 import { Empty, Field, Section } from '../components/common';
@@ -21,7 +21,7 @@ export function receipt(s: Sale) {
       <h3>{storeName()}</h3>
       <div style={{ textAlign: 'center' }}>{cashierName()} · {new Date(s.date).toLocaleString('id-ID')}<br />Bukti transaksi · {s.id}</div>
       <hr />
-      {s.items.map((i, n) => <div className="rline" key={n}><span>{i.name} × {i.qty}</span><b>{money(i.qty * i.price)}</b></div>)}
+      {s.items.map((i, n) => <div className="rline" key={n}><span>{i.name} × {qtyText(i.qty, i.unit)}</span><b>{money(lineTotal(i.price, i.qty))}</b></div>)}
       <hr />
       <div className="rline"><b>Total</b><b>{money(s.total)}</b></div>
       <div className="rline"><span>{s.method}</span><span>{money(s.paid)}</span></div>
@@ -54,8 +54,8 @@ export function showSaleDetail(id: string) {
     </div>
     <Section title="Item transaksi" />
     {items.length ? items.map((i, n) => <div className="listrow" key={n}>
-      <div className="grow"><b>{i.name} × {Number(i.qty || 0)}</b><small>{money(i.price)} / unit</small></div>
-      <strong>{money(Number(i.qty || 0) * Number(i.price || 0))}</strong>
+      <div className="grow"><b>{i.name} × {qtyText(Number(i.qty || 0), i.unit)}</b><small>{money(i.price)} / unit</small></div>
+      <strong>{money(lineTotal(Number(i.price || 0), Number(i.qty || 0)))}</strong>
     </div>) : <Empty>Tidak ada detail item.</Empty>}
     <div className="totalbox">
       <Row label="Total" value={money(s.total)} />

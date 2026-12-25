@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { money, qtyOf, totalOf } from '../calc';
+import { money, qtyOf, totalOf, validQty } from '../calc';
 import { findProduct, state } from '../store';
 import { closeModal, openModal, toast } from '../ui';
 import { persist } from '../actions';
@@ -53,7 +53,7 @@ function Checkout() {
     if (!cash && paid > sum) return toast('Pembayaran non-tunai tidak boleh melebihi total tagihan');
     for (const x of state.cart) {
       const p = findProduct(x.id);
-      if (!p || !Number.isInteger(x.qty) || x.qty <= 0 || Number(p.stock) < x.qty) return toast('Stok berubah. Periksa kembali keranjang.');
+      if (!p || !validQty(x.qty, x.unit) || x.qty <= 0 || Number(p.stock) < x.qty) return toast('Stok berubah. Periksa kembali keranjang.');
     }
     busy.current = true; setSaving(true);
     const before = state.cart.map(x => ({ id: x.id, stock: findProduct(x.id)!.stock }));

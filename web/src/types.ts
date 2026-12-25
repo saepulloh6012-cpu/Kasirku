@@ -2,11 +2,11 @@ export type Id = string | number;
 
 export interface Product {
   id: Id; name: string; sku: string; price: number; cost: number; stock: number;
-  cat?: string; icon?: string; barcode?: string;
+  cat?: string; icon?: string; unit?: 'kg'; barcode?: string;
 }
 export interface CartLine {
   id: Id; name: string; sku?: string; price: number; qty: number;
-  basePrice?: number; discount?: number; note?: string;
+  basePrice?: number; unit?: 'kg'; discount?: number; note?: string;
 }
 export interface SaleItem extends CartLine { cost?: number; costSnapshot?: number; costEstimated?: boolean }
 export interface Payment { amount: number; date: string; method?: string }
