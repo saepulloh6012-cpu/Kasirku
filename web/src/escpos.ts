@@ -9,7 +9,7 @@ export const isAndroid = () => /Android/i.test(navigator.userAgent);
 // Printers get plain ASCII, so typed text can never smuggle in printer commands.
 const clean = (s: unknown) => String(s ?? '').replace(/\u00a0/g, ' ').replace(/×/g, 'x').replace(/[^\x20-\x7e]/g, '?');
 
-export function rawbtUrl(s: Sale) {
+export function escposData(s: Sale) {
   const width = paperWidth() === '80' ? 48 : 32;
   const wrap = (t: string) => t.match(new RegExp(`.{1,${width}}`, 'g')) ?? [''];
   const out: string[] = [];
@@ -34,5 +34,8 @@ export function rawbtUrl(s: Sale) {
   rule();
 
   const data = `\x1b@${center}${head}\n${left}${out.join('\n')}\n${center}Terima kasih telah berbelanja\n\n\n\n`;
-  return `intent:base64,${btoa(data)}#Intent;scheme=rawbt;package=ru.a402d.rawbtprinter;end;`;
+  return data;
 }
+
+export const rawbtUrl = (s: Sale) =>
+  `intent:base64,${btoa(escposData(s))}#Intent;scheme=rawbt;package=ru.a402d.rawbtprinter;end;`;

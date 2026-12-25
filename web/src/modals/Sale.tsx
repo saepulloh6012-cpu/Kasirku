@@ -3,7 +3,8 @@ import { collected, lineTotal, money, outstanding, qtyText } from '../calc';
 import { cashierName, state, storeName } from '../store';
 import { closeModal, go, openModal } from '../ui';
 import { Empty, Field, Section } from '../components/common';
-import { isAndroid, rawbtUrl } from '../escpos';
+import { escposData, isAndroid, rawbtUrl } from '../escpos';
+import { printBluetooth } from '../bluetooth';
 import { paperWidth, printReceipt, setPaperWidth } from '../print';
 import type { Sale } from '../types';
 
@@ -33,8 +34,11 @@ export function receipt(s: Sale) {
       <hr />
       <div style={{ textAlign: 'center' }}>Terima kasih telah berbelanja</div>
     </div>
-    {isAndroid() && <a id="directPrint" className="primary" href="#" style={{ display: 'block', textAlign: 'center', textDecoration: 'none', padding: 13, marginTop: 13 }}
-      onClick={e => { e.currentTarget.href = rawbtUrl(s); }}>Print</a>}
+    {isAndroid() && <>
+      <button id="directPrint" className="primary" style={{ width: '100%', marginTop: 13 }} onClick={() => printBluetooth(escposData(s))}>Print</button>
+      <a id="rawbtPrint" href="#" style={{ display: 'block', textAlign: 'center', fontSize: 11, marginTop: 8, color: 'var(--muted)' }}
+        onClick={e => { e.currentTarget.href = rawbtUrl(s); }}>Printer tidak muncul? Print lewat RawBT</a>
+    </>}
     <button className="primary" style={{ width: '100%', marginTop: 13 }} onClick={() => { closeModal(); go('home'); }}>Selesai</button>
     <button className="secondary" style={{ width: '100%', marginTop: 8 }} onClick={printReceipt}>Cetak / Simpan PDF</button>
     <PaperSelect />

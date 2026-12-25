@@ -89,11 +89,18 @@ with sync_playwright() as p:
     ctx3 = b.new_context(user_agent='Mozilla/5.0 (Linux; Android 14) Chrome/130 Mobile', locale='id-ID')
     a = ctx3.new_page(); a.on('pageerror', lambda e: errors.append(str(e))); a.goto(URL)
     a.evaluate("go('pos');openQtyEditor(1)"); a.click('.qty-save'); a.click('.cartbar .primary'); a.click('#finishSaleButton')
-    a.click('#directPrint'); href = a.get_attribute('#directPrint', 'href')
+    a.click('#rawbtPrint'); href = a.get_attribute('#rawbtPrint', 'href')
     import base64
     text = base64.b64decode(href[len('intent:base64,'):href.index('#Intent')]).decode('latin1')
     check('Print Android: isi struk dan lebar 32 kolom', 'scheme=rawbt' in href and 'Air Mineral 600ml x 1' in text and 'Total' in text
           and all(len(l.lstrip('\x1b@a\x00\x01')) <= 32 for l in text.split('\n')), text)
+    # Tombol Print mengirim data ke printer Bluetooth (port serial tiruan).
+    a.evaluate("""() => { window.sent = [];
+      const port = { writable: null, async open() { this.writable = new WritableStream({ write: c => { sent.push(...c) } }) }, async close() {} };
+      Object.defineProperty(navigator, 'serial', { value: { getPorts: async () => [], requestPort: async () => port } }) }""")
+    a.click('#directPrint'); a.wait_for_timeout(500); a.click('#directPrint'); a.wait_for_timeout(500)
+    printed = bytes(a.evaluate('sent')).decode('latin1')
+    check('Print Bluetooth: dua kali cetak tanpa pilih ulang', printed.count('Terima kasih') == 2, printed[:80])
     check('tanpa error JavaScript', not errors, errors)
     b.close()
 print(f'\n{len(failures)} gagal'); sys.exit(bool(failures))
