@@ -1,0 +1,60 @@
+import { collected, money, outstanding } from '../calc';
+import { cashierName, state, storeName } from '../store';
+import { closeModal, go, openModal } from '../ui';
+import { Empty, Section } from '../components/common';
+import type { Sale } from '../types';
+
+export function receipt(s: Sale) {
+  openModal('Transaksi berhasil', <>
+    <div className="receipt">
+      <h3>{storeName()}</h3>
+      <div style={{ textAlign: 'center' }}>{cashierName()} · {new Date(s.date).toLocaleString('id-ID')}<br />Bukti transaksi · {s.id}</div>
+      <hr />
+      {s.items.map((i, n) => <div className="rline" key={n}><span>{i.name} × {i.qty}</span><b>{money(i.qty * i.price)}</b></div>)}
+      <hr />
+      <div className="rline"><b>Total</b><b>{money(s.total)}</b></div>
+      <div className="rline"><span>{s.method}</span><span>{money(s.paid)}</span></div>
+      {(s.change ?? 0) > 0 ? <>
+        <div className="rline"><span>Uang diterima</span><b>{money(s.cashTendered)}</b></div>
+        <div className="rline"><span>Kembalian</span><b>{money(s.change)}</b></div>
+      </> : s.paid < s.total ? <div className="rline"><span>Sisa piutang</span><b>{money(outstanding(s))}</b></div> : null}
+      <hr />
+      <div style={{ textAlign: 'center' }}>Terima kasih telah berbelanja</div>
+    </div>
+    <button className="primary" style={{ width: '100%', marginTop: 13 }} onClick={() => { closeModal(); go('home'); }}>Selesai</button>
+    <button className="secondary" style={{ width: '100%', marginTop: 8 }} onClick={() => window.print()}>Cetak / Simpan PDF</button>
+  </>);
+}
+
+const Row = ({ label, value }: { label: string; value: string }) =>
+  <div className="totalrow"><span>{label}</span><strong>{value}</strong></div>;
+
+export function showSaleDetail(id: string) {
+  const s = state.sales.find(x => x.id === id);
+  if (!s) return;
+  const items = s.items || [], payments = s.payments || [];
+  openModal('Detail transaksi', <>
+    <div className="totalbox">
+      <Row label="No. transaksi" value={s.id} />
+      <Row label="Tanggal" value={new Date(s.date).toLocaleString('id-ID')} />
+      <Row label="Pelanggan" value={s.customer || 'Pelanggan umum'} />
+      <Row label="Status" value={outstanding(s) > 0 ? 'Belum lunas' : 'Lunas'} />
+    </div>
+    <Section title="Item transaksi" />
+    {items.length ? items.map((i, n) => <div className="listrow" key={n}>
+      <div className="grow"><b>{i.name} × {Number(i.qty || 0)}</b><small>{money(i.price)} / unit</small></div>
+      <strong>{money(Number(i.qty || 0) * Number(i.price || 0))}</strong>
+    </div>) : <Empty>Tidak ada detail item.</Empty>}
+    <div className="totalbox">
+      <Row label="Total" value={money(s.total)} />
+      <Row label="Dibayar" value={money(collected(s))} />
+      <Row label="Sisa tagihan" value={money(outstanding(s))} />
+      <Row label="Metode awal" value={s.method || '—'} />
+      {payments.length > 0 && <>
+        <Section title="Pembayaran lanjutan" />
+        {payments.map((p, n) => <Row key={n} label={`${new Date(p.date).toLocaleString('id-ID')} · ${p.method || 'Pembayaran'}`} value={money(p.amount)} />)}
+      </>}
+    </div>
+    <button className="primary" style={{ width: '100%', marginTop: 12 }} onClick={() => { closeModal(); receipt(s); }}>Lihat / cetak struk</button>
+  </>);
+}

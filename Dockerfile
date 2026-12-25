@@ -1,6 +1,13 @@
+FROM node:22-slim AS web
+WORKDIR /web
+COPY web/package.json web/package-lock.json ./
+RUN npm ci
+COPY web ./
+RUN npm run build
+
 FROM rust:1.89-slim-bookworm AS build
 WORKDIR /src
-COPY pos-mobile-v15-3-qty-first.html ./
+COPY --from=web /web/dist ./web/dist
 COPY backend ./backend
 RUN cargo build --release --locked --manifest-path backend/Cargo.toml
 

@@ -1,0 +1,102 @@
+import { useState } from 'react';
+import { money, sameId } from '../calc';
+import { findProduct, invalidateSearch, state, writeState } from '../store';
+import { closeModal, openModal, show, toast } from '../ui';
+import { persist } from '../actions';
+import { Field } from '../components/common';
+import type { CartLine, Id, Product } from '../types';
+
+export function openQtyEditor(id: Id) {
+  const p = findProduct(id);
+  if (!p || Number(p.stock) <= 0) return toast('Stok produk habis');
+  openModal('EDIT', <QtyEditor p={p} line={state.cart.find(x => sameId(x.id, id))} />, true);
+}
+
+const emptyAddon = { name: '', sku: '', qty: '1', cost: '', price: '', stock: '1', cat: 'Makanan' };
+
+function QtyEditor({ p, line }: { p: Product; line?: CartLine }) {
+  const [qty, setQty] = useState(String(line ? line.qty : 1));
+  const [useTemp, setUseTemp] = useState(Boolean(line && line.basePrice != null && line.basePrice !== p.price));
+  const [temp, setTemp] = useState(String(Number(line?.basePrice ?? p.price)));
+  const [useDiscount, setUseDiscount] = useState(Boolean(line?.discount));
+  const [discountText, setDiscount] = useState(String(Number(line?.discount || 0)));
+  const [useNote, setUseNote] = useState(Boolean(line?.note));
+  const [noteText, setNote] = useState(line?.note || '');
+  const [addonOpen, setAddonOpen] = useState(false);
+  const [addon, setAddon] = useState(emptyAddon);
+  const set = (key: keyof typeof emptyAddon) => (e: { target: { value: string } }) => setAddon({ ...addon, [key]: e.target.value });
+
+  const price = useTemp ? Number(temp) : Number(p.price);
+  const discount = useDiscount ? Number(discountText) : 0;
+  const total = Math.max(0, price - discount) * Math.max(1, Number(qty || 1));
+  const step = (delta: number) => setQty(String(Math.max(1, Math.min(Number(p.stock), Number(qty || 1) + delta))));
+
+  function save() {
+    const count = Number(qty), note = useNote ? noteText.trim() : '';
+    if (!Number.isInteger(count) || count < 1 || count > Number(p.stock)) return toast('Qty harus 1 sampai stok tersedia');
+    if (!Number.isFinite(price) || price < 0 || !Number.isFinite(discount) || discount < 0 || discount > price) return toast('Harga atau diskon tidak valid');
+    let extra: Product | null = null;
+    const addonQty = Number(addon.qty);
+    if (addonOpen) {
+      const name = addon.name.trim(), sku = addon.sku.trim(), cost = Number(addon.cost), addonPrice = Number(addon.price), stock = Number(addon.stock);
+      if (!name || !sku) return toast('Nama dan SKU add-on wajib diisi');
+      if (state.products.some(x => String(x.sku || '').toLowerCase() === sku.toLowerCase())) return toast('SKU add-on sudah digunakan');
+      if (!Number.isInteger(addonQty) || addonQty < 1 || !Number.isFinite(cost) || cost < 0 || !Number.isFinite(addonPrice) || addonPrice <= 0 || !Number.isInteger(stock) || stock < addonQty)
+        return toast('Periksa qty, modal, harga jual, dan stok add-on');
+      extra = { id: 'ADD-' + Date.now().toString(36).toUpperCase(), name, sku, price: addonPrice, cost, stock, cat: addon.cat };
+    }
+    const previousProducts = state.products.slice(), previousCart = state.cart.map(x => ({ ...x }));
+    const existing = state.cart.find(x => sameId(x.id, p.id));
+    const item: CartLine = { id: p.id, name: p.name, sku: p.sku, price: price - discount, basePrice: price, discount, qty: count, note };
+    if (existing) Object.assign(existing, item); else state.cart.push(item);
+    if (extra) {
+      state.products.unshift(extra);
+      state.cart.push({ id: extra.id, name: extra.name, sku: extra.sku, price: extra.price, basePrice: extra.price, discount: 0, qty: addonQty, note: 'Add-on' });
+      invalidateSearch();
+    }
+    if (!persist(writeState)) { state.products = previousProducts; state.cart = previousCart; invalidateSearch(); return; }
+    closeModal(); show('pos'); toast(extra ? 'Item dan add-on berhasil dimasukkan' : 'Jumlah item berhasil disimpan ke keranjang');
+  }
+
+  const toggle = (id: string, label: string, on: boolean, change: (v: boolean) => void) =>
+    <label><input type="checkbox" id={id} checked={on} onChange={e => change(e.target.checked)} /> {label}</label>;
+
+  return <div className="qty-editor">
+    <div className="qty-product">
+      <div className="qty-avatar">{(p.name || '').slice(0, 2).toUpperCase()}</div>
+      <div className="qty-product-info"><b>{p.name}</b><small>{p.sku || ''}</small></div>
+      <div className="qty-product-price">{money(p.price)}<small>Stok {Number(p.stock).toLocaleString('id-ID')}</small></div>
+    </div>
+    <div className="qty-stepper">
+      <button type="button" onClick={() => step(-1)} aria-label="Kurangi jumlah">−</button>
+      <input id="qtyEditorValue" type="number" inputMode="numeric" min={1} max={Number(p.stock)} value={qty} aria-label="Jumlah produk"
+        onChange={e => setQty(e.target.value.replace(/[^0-9]/g, '').slice(0, 8))} />
+      <button type="button" onClick={() => step(1)} aria-label="Tambah jumlah">＋</button>
+    </div>
+    <div className="qty-total"><span>Total item:</span><strong id="qtyEditorTotal">{money(total)}</strong></div>
+    <button type="button" className="qty-addon-toggle" onClick={() => setAddonOpen(!addonOpen)}>＋ Add-on</button>
+    <p className="qty-addon-help">Tambah barang baru ke katalog sekaligus masukkan ke transaksi ini.</p>
+    {addonOpen && <div className="qty-addon-panel" id="qtyAddonPanel">
+      <Field label="Nama barang baru"><input id="qtyAddonName" autoFocus maxLength={100} placeholder="Nama barang" value={addon.name} onChange={set('name')} /></Field>
+      <div className="formgrid">
+        <Field label="SKU / Barcode"><input id="qtyAddonSku" maxLength={60} placeholder="SKU unik" value={addon.sku} onChange={set('sku')} /></Field>
+        <Field label="Qty add-on"><input id="qtyAddonQty" type="number" min={1} inputMode="numeric" value={addon.qty} onChange={set('qty')} /></Field>
+        <Field label="Harga modal / unit"><input id="qtyAddonCost" type="number" min={0} inputMode="numeric" placeholder="0" value={addon.cost} onChange={set('cost')} /></Field>
+        <Field label="Harga jual / unit"><input id="qtyAddonPrice" type="number" min={1} inputMode="numeric" placeholder="Harga jual" value={addon.price} onChange={set('price')} /></Field>
+        <Field label="Stok awal"><input id="qtyAddonStock" type="number" min={1} inputMode="numeric" value={addon.stock} onChange={set('stock')} /></Field>
+        <Field label="Kategori"><select id="qtyAddonCategory" value={addon.cat} onChange={set('cat')}>
+          {['Makanan', 'Minuman', 'Rumah Tangga', 'Lainnya'].map(c => <option key={c}>{c}</option>)}</select></Field>
+      </div>
+      <small className="tool-note">Barang add-on akan disimpan ke katalog dan stoknya tercatat. Qty add-on tidak boleh melebihi stok awal.</small>
+    </div>}
+    <div className="qty-extra">
+      {toggle('qtyTempPrice', 'ubah harga sementara', useTemp, setUseTemp)}
+      {useTemp && <Field label="Harga sementara / unit (Rp)"><input id="qtyTempPriceValue" type="number" min={0} inputMode="numeric" value={temp} onChange={e => setTemp(e.target.value)} /></Field>}
+      {toggle('qtyDiscount', 'ubah diskon per jumlah', useDiscount, setUseDiscount)}
+      {useDiscount && <Field label="Diskon per item (Rp)"><input id="qtyDiscountValue" type="number" min={0} inputMode="numeric" value={discountText} onChange={e => setDiscount(e.target.value)} /></Field>}
+      {toggle('qtyNote', 'tambah catatan singkat', useNote, setUseNote)}
+      {useNote && <Field label="Catatan item"><input id="qtyNoteValue" maxLength={120} placeholder="Contoh: tanpa es" value={noteText} onChange={e => setNote(e.target.value)} /></Field>}
+    </div>
+    <button className="primary qty-save" onClick={save}>SIMPAN</button>
+  </div>;
+}

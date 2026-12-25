@@ -15,8 +15,8 @@ use sqlx::PgPool;
 use subtle::ConstantTimeEq;
 use tower_http::{compression::CompressionLayer, trace::TraceLayer};
 
-/// The original frontend, embedded byte-for-byte.
-pub const INDEX: &str = include_str!("../../pos-mobile-v15-3-qty-first.html");
+/// The built frontend (see `web/`), embedded byte-for-byte.
+pub const INDEX: &str = include_str!("../../web/dist/index.html");
 const SYNC_JS: &str = include_str!("../static/sync.js");
 const BODY_LIMIT: usize = 32 * 1024 * 1024;
 
