@@ -110,3 +110,8 @@ Gratis: [DEPLOY-GRATIS.md](DEPLOY-GRATIS.md). Vercel (gratis hanya non-komersial
 ## PWA dan offline
 
 Jalankan lewat server dengan HTTPS, buka sekali saat online, lalu pilih "Instal aplikasi" di Chrome. Halaman tersimpan untuk dipakai offline; transaksi dikirim saat aplikasi terbuka dan tersambung. Penjualan offline digabung otomatis dengan data server. Konflik lain (edit produk, piutang, stok masuk, draft) disimpan sebagai file backup. Jangan hapus data situs sebelum status offline/menunggu sinkron hilang.
+
+## Impor master data toko
+
+Dari spreadsheet: **File → Download → CSV**, lalu **Produk → Import**. Kolom yang dikenali: Kode Item, Nama Item,
+Jenis, Merek, Rak, Satuan, Harga Pokok, Harga Jual, Keterangan, Stok (opsional). Barang berharga jual 0 dilewati.

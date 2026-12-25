@@ -13,7 +13,7 @@ export const totalOf = (lines: CartLine[]) => lines.reduce((s, x) => s + subtota
 
 /** Units sold in grocery wholesale; '' is pieces. */
 export const UNITS = ['', 'kg', 'ons', 'gram', 'liter', 'ml', 'pack', 'bungkus', 'sachet', 'renteng', 'lusin', 'kodi', 'gross', 'rim',
-  'dus', 'karton', 'bal', 'sak', 'karung', 'peti', 'krat', 'slop', 'ikat', 'butir', 'papan', 'botol', 'kaleng', 'galon', 'jerigen', 'meter', 'roll'];
+  'dus', 'karton', 'bal', 'sak', 'karung', 'peti', 'krat', 'slop', 'ikat', 'butir', 'papan', 'botol', 'kaleng', 'galon', 'jerigen', 'meter', 'roll', 'lembar'];
 /** Sold in quarters. */
 export const isWeighed = (unit?: string) => unit === 'kg' || unit === 'liter';
 

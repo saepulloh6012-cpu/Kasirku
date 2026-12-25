@@ -21,7 +21,7 @@ export function PosProductRow({ p }: { p: Product }) {
 
 export const InventoryRow = ({ p }: { p: Product }) =>
   <div className="product compact-product inventory-product">
-    <div className="pinfo"><b>{p.name}</b><small>{p.sku} · Modal {money(p.cost)}</small></div>
+    <div className="pinfo"><b>{p.name}</b><small>{p.sku} · Modal {money(p.cost)}{p.rack ? ` · Rak ${p.rack}` : ''}</small></div>
     <div className="pprice"><b>{money(p.price)}</b><small className={!p.unlimited && p.stock <= 10 ? 'stocklow' : ''}>Stok {p.unlimited ? '∞' : p.stock}</small></div>
     {!isCashier() && <button className="add" onClick={() => productForm(p.id)} aria-label={`Edit ${p.name}`}>✎</button>}
   </div>;

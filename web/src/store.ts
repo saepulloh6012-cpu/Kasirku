@@ -89,7 +89,7 @@ export const invalidateSearch = () => { indexed = null; };
 const fold = (s: string) => s.normalize('NFKC').toLocaleLowerCase('id-ID');
 export function findProducts(term: string) {
   if (indexed !== state.products) {
-    searchIndex = new Map(state.products.map(p => [p.id, fold(`${p.name || ''} ${p.sku || ''} ${p.barcode || ''} ${p.id}`)]));
+    searchIndex = new Map(state.products.map(p => [p.id, fold(`${p.name || ''} ${p.sku || ''} ${p.barcode || ''} ${p.brand || ''} ${p.rack || ''} ${p.id}`)]));
     indexed = state.products;
   }
   const q = fold(String(term || '').trim()), cat = state.category;

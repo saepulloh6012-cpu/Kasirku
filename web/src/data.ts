@@ -39,16 +39,32 @@ export function downloadProductTemplate() {
 }
 export function exportProductsCSV() {
   // Extra columns only when used, so the file of a plain catalogue keeps the original six.
-  const units = state.products.some(p => p.unit), levels = state.products.some(p => p.levels?.length), unlimited = state.products.some(p => p.unlimited);
+  const units = state.products.some(p => p.unit), levels = state.products.some(p => p.levels?.length), extra = state.products.some(p => p.brand || p.rack || p.note), unlimited = state.products.some(p => p.unlimited);
   download('master-produk.csv', csv([
-    [...HEADER, ...(units ? ['satuan'] : []), ...(levels ? ['level_harga'] : []), ...(unlimited ? ['stok_tak_terbatas'] : [])],
+    [...HEADER, ...(units ? ['satuan'] : []), ...(levels ? ['level_harga'] : []), ...(unlimited ? ['stok_tak_terbatas'] : []), ...(extra ? ['merek', 'rak', 'keterangan'] : [])],
     ...state.products.map(p => [p.sku, p.name, p.cat, p.cost, p.price, p.stock,
-      ...(units ? [p.unit || ''] : []), ...(levels ? [levelsText(p.levels)] : []), ...(unlimited ? [p.unlimited ? 'ya' : 'tidak'] : [])]),
+      ...(units ? [p.unit || ''] : []), ...(levels ? [levelsText(p.levels)] : []), ...(unlimited ? [p.unlimited ? 'ya' : 'tidak'] : []), ...(extra ? [p.brand || '', p.rack || '', p.note || ''] : [])]),
   ]), CSV);
   toast('Master produk diekspor');
 }
 
+/** Columns of the shop's own master data, as exported from its spreadsheet. */
+const MASTER: Record<string, string> = { kode_item: 'sku', nama_item: 'nama', jenis: 'kategori', harga_pokok: 'harga_modal' };
+const UNIT_ALIAS: Record<string, string> = { pcs: '', packs: 'pack', pak: 'pack', dos: 'dus' };
+
+/** "9.000,00" and "9,000.00" both mean nine thousand. */
+function masterNumber(text: string) {
+  let s = text.replace(/rp|\s/gi, '');
+  if (/,\d{1,2}$/.test(s)) s = s.replace(/\./g, '').replace(',', '.');
+  else if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
+  else s = s.replace(/,(?=\d{3}(\D|$))/g, '');
+  return String(Number(s));
+}
+
 function parseCSV(text: string) {
+  // Spreadsheets set to Indonesian separate columns with a semicolon.
+  const first = text.slice(0, text.indexOf('\n') >>> 0);
+  const sep = first.split(';').length > first.split(',').length ? ';' : ',';
   const rows: string[][] = [];
   let row: string[] = [], cell = '', quoted = false;
   for (let i = 0; i < text.length; i++) {
@@ -56,7 +72,7 @@ function parseCSV(text: string) {
     if (quoted) {
       if (c === '"' && text[i + 1] === '"') { cell += '"'; i++; } else if (c === '"') quoted = false; else cell += c;
     } else if (c === '"') quoted = true;
-    else if (c === ',') { row.push(cell); cell = ''; }
+    else if (c === sep) { row.push(cell); cell = ''; }
     else if (c === '\n') { row.push(cell.replace(/\r$/, '')); rows.push(row); row = []; cell = ''; }
     else cell += c;
   }
@@ -84,6 +100,8 @@ export function importProductsFile(input: HTMLInputElement) {
     const rows = parseCSV(raw.replace(/^\uFEFF/, ''));
     if (rows.length < 2) throw Error('File kosong atau hanya berisi header');
     const headers = rows.shift()!.map(x => x.trim().toLowerCase().replace(/[\s-]+/g, '_'));
+    const master = headers.includes('kode_item');
+    if (master) headers.forEach((h, i) => { headers[i] = MASTER[h] ?? h; });
     if (new Set(headers).size !== headers.length) throw Error('Header CSV duplikat. Periksa template.');
     const idx = (k: string) => headers.indexOf(k);
     if (['sku', 'nama', 'harga_jual'].some(k => idx(k) < 0)) throw Error('Header wajib: sku,nama,harga_jual');
@@ -93,7 +111,13 @@ export function importProductsFile(input: HTMLInputElement) {
     const seen = new Set<string>();
     rows.forEach((r, n) => {
       // Drop the apostrophe that csvCell puts before formula-like text on export.
-      const get = (k: string) => (idx(k) < 0 ? '' : String(r[idx(k)] ?? '').trim().replace(/^'(?=\s*[=+@\-])/, ''));
+      const raw = (k: string) => (idx(k) < 0 ? '' : String(r[idx(k)] ?? '').trim().replace(/^'(?=\s*[=+@\-])/, ''));
+      const get = (k: string) => {
+        const v = raw(k);
+        if (!master || !v) return v;
+        if (k === 'satuan') return UNIT_ALIAS[v.toLowerCase()] ?? v;
+        return k === 'harga_jual' || k === 'harga_modal' || k === 'stok' ? masterNumber(v) : v;
+      };
       const sku = get('sku'), name = get('nama'), price = Number(get('harga_jual'));
       const key = sku.toLowerCase(), at = bySku.get(key), old = at === undefined ? undefined : next[at];
       // A missing column or empty cell keeps what an existing product already has.
@@ -105,6 +129,10 @@ export function importProductsFile(input: HTMLInputElement) {
       const item: Product = { id: at !== undefined ? next[at].id : window.crypto?.randomUUID?.() || 'IMP-' + Date.now().toString(36) + '-' + n, sku, name, cat, price, cost, stock };
       const unit = get('satuan').toLowerCase();
       if (unit && UNITS.includes(unit)) item.unit = unit;
+      else if (master && raw('satuan')) item.unit = undefined;
+      for (const [column, field] of [['merek', 'brand'], ['rak', 'rack'], ['keterangan', 'note']] as const) {
+        if (get(column)) item[field] = get(column);
+      }
       const parsed = parseLevels(get('level_harga'));
       if (parsed?.length) item.levels = parsed;
       const unlimited = get('stok_tak_terbatas').toLowerCase();
@@ -114,7 +142,7 @@ export function importProductsFile(input: HTMLInputElement) {
     });
     if (!added && !updated) throw Error('Tidak ada baris valid. Periksa SKU, nama, harga jual, harga modal, dan stok.');
     const n = (x: number) => x.toLocaleString('id-ID');
-    if (!confirm(`Pratinjau import\n\n${n(added)} produk baru\n${n(updated)} produk diperbarui\n${n(skipped)} baris dilewati\n\nLanjutkan? SKU yang sama akan diperbarui.`)) return;
+    if (!confirm(`Pratinjau import\n\n${n(added)} produk baru\n${n(updated)} produk diperbarui\n${n(skipped)} baris dilewati${master ? ` (data kosong, ganda, atau harga jual 0)\n${n(next.filter(p => seen.has(String(p.sku).toLowerCase()) && p.price < p.cost).length)} harga jual di bawah modal` : ''}\n\nLanjutkan? SKU yang sama akan diperbarui.`)) return;
     const old = state.products;
     state.products = next;
     if (!persist()) { state.products = old; throw Error('Gagal menyimpan. Data lama dipertahankan. Ekspor backup atau kosongkan ruang.'); }

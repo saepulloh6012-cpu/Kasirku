@@ -2,7 +2,7 @@ export type Id = string | number;
 
 export interface Product {
   id: Id; name: string; sku: string; price: number; cost: number; stock: number;
-  cat?: string; icon?: string; unit?: string; unlimited?: boolean; barcode?: string;
+  cat?: string; brand?: string; rack?: string; note?: string; icon?: string; unit?: string; unlimited?: boolean; barcode?: string;
   levels?: Level[];
 }
 /** A bigger unit or a special portion: `qty` base units cost `price` together (1 dus = 40, or ¼ kg = 0.25). */

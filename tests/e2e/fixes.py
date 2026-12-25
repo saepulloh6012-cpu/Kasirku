@@ -204,6 +204,17 @@ with sync_playwright() as p:
         top = k.evaluate("[scrollY, document.querySelector('header.top').getBoundingClientRect().top]")
         check(f'header tetap muncul saat digulir ({width})', top[0] > 200 and -1 <= top[1] <= 30, top)
 
+    # Master data toko: nama kolom sendiri, angka Indonesia, pemisah titik koma.
+    master = ('Kode Item;Nama Item;Jenis;Merek;Rak;Tipe Item;Satuan;Harga Pokok;Harga Jual;Keterangan\n'
+              '089686010015;INDOMIE AYAM BAWANG;FOOD;;;INV;PCs;2.640,00;2.950,00;\n'
+              '011298711004;PULPEN WARNA;F/N;BNC;ALL;INV;PACKs;12.000,00;14.000,00;NON RETUR\n'
+              '089686400045;SAMBAL;F/N;BNC;ALL;INV;BOTOL;6.300,00;6.623,44;\n'
+              '1254543335696;TANPA HARGA;F/N;BNC;ALL;INV;PACKs;0,00;0,00;\n')
+    h.evaluate("products=[];purchaseHistory=[];cart=[]"); load_csv(master)
+    got = h.evaluate('products.map(p=>[p.sku,p.cost,p.price,p.unit||"",p.cat,p.brand||"",p.rack||""])')
+    check('impor master data toko', got == [['089686010015', 2640, 2950, '', 'FOOD', '', ''],
+          ['011298711004', 12000, 14000, 'pack', 'F/N', 'BNC', 'ALL'], ['089686400045', 6300, 6623.44, 'botol', 'F/N', 'BNC', 'ALL']], got)
+
     check('tanpa error JavaScript', not errors, errors)
     b.close()
 print(f'\n{len(failures)} gagal'); sys.exit(bool(failures))
