@@ -36,8 +36,8 @@ export function receipt(s: Sale) {
       <div style={{ textAlign: 'center' }}>Terima kasih telah berbelanja</div>
     </div>
     {isIOS() && <div data-new>
-      <button id="iosPrint" className="primary" style={{ width: '100%', marginTop: 13 }} onClick={() => shareReceipt(s)}>Print</button>
-      <small style={{ display: 'block', textAlign: 'center', fontSize: 11, marginTop: 8, color: 'var(--muted)' }}>Pilih aplikasi printer Anda di menu Bagikan</small>
+      <button id="iosPrint" className="primary" style={{ width: '100%', marginTop: 13 }} onClick={() => ('bluetooth' in navigator ? printBluetooth(escposData(s)) : shareReceipt(s))}>Print</button>
+      <small style={{ display: 'block', textAlign: 'center', fontSize: 11, marginTop: 8, color: 'var(--muted)' }}>{'bluetooth' in navigator ? 'Cetak langsung ke printer Bluetooth' : 'Cetak langsung: buka di browser Bluefy. Di sini lewat menu Bagikan.'}</small>
     </div>}
     {isAndroid() && <>
       <button id="directPrint" className="primary" style={{ width: '100%', marginTop: 13 }} onClick={() => printBluetooth(escposData(s))}>Print</button>
