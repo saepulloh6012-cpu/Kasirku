@@ -92,7 +92,11 @@ function Checkout() {
       <option value="Lunas">Lunas</option><option value="Tempo">Piutang / Bayar nanti</option></select></Field>
     <Field label="Metode pembayaran"><select id="paymethod" value={method} onChange={e => changeMethod(e.target.value)}>
       {['Tunai', 'QRIS', 'Transfer bank', 'Kartu debit', 'Belum dibayar'].map(m => <option key={m}>{m}</option>)}</select></Field>
-    <Field label="Uang diterima"><input id="paid" type="number" min={0} inputMode="numeric" placeholder={String(sum)} value={paidText} onChange={e => setPaid(e.target.value)} /></Field>
+    <Field label="Uang diterima"><input id="paid" type="number" min={0} inputMode="numeric" placeholder={String(sum)} value={paidText} onFocus={e => e.target.select()} onChange={e => setPaid(e.target.value)} /></Field>
+    {cash && <div data-new className="chips cash-chips" aria-label="Uang cepat">
+      {[sum, ...[...new Set([10000, 20000, 50000, 100000].map(n => Math.ceil(sum / n) * n))].filter(n => n > sum).slice(0, 3)].map(n =>
+        <button type="button" key={n} className={`chip ${typed === n ? 'active' : ''}`} onClick={() => setPaid(String(n))}>{n === sum ? 'Uang pas' : money(n)}</button>)}
+    </div>}
     <div className="totalbox"><div className="totalrow"><span id="balanceLabel">{cash ? 'Kembalian' : 'Sisa tagihan'}</span><strong id="change">{money(balance)}</strong></div></div>
     <button id="finishSaleButton" className="primary" style={{ width: '100%', marginTop: 13 }} disabled={saving} onClick={finish}>
       {saving ? 'Menyimpan transaksi…' : `Konfirmasi pembayaran · ${money(sum)}`}</button>

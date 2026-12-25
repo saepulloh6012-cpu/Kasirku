@@ -112,6 +112,6 @@ export function Settings() {
     <Section title="Zona reset" />
     <p className="tool-note">Reset akan menghapus seluruh produk dan riwayat transaksi dari perangkat ini. Unduh backup terlebih dahulu.</p>
     <button className="tool-btn danger-lite" style={{ width: '100%' }} onClick={() => openModal('Reset seluruh data', <ResetConfirm />)}>Reset seluruh data perangkat</button>
-    <p style={{ fontSize: 9, color: 'var(--muted)', marginTop: 14 }}>Data disimpan lokal di browser/perangkat ini, bukan tersinkron otomatis antarperangkat. Backup JSON dapat dipindahkan ke perangkat lain; lakukan backup manual secara rutin. Backup cloud otomatis belum tersedia. Untuk operasi multi-kasir dan ratusan ribu data, gunakan server database, autentikasi, audit log, serta backup otomatis terjadwal; fitur lokal ini bukan pengganti layanan cloud.</p>
+    <p style={{ fontSize: 11, color: 'var(--muted)', marginTop: 14 }}>Data disimpan lokal di browser/perangkat ini, bukan tersinkron otomatis antarperangkat. Backup JSON dapat dipindahkan ke perangkat lain; lakukan backup manual secara rutin. Backup cloud otomatis belum tersedia. Untuk operasi multi-kasir dan ratusan ribu data, gunakan server database, autentikasi, audit log, serta backup otomatis terjadwal; fitur lokal ini bukan pengganti layanan cloud.</p>
   </>;
 }
