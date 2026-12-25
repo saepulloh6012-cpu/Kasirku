@@ -32,3 +32,23 @@ p.badge.warn { @apply block whitespace-normal rounded-xl px-3 py-2 leading-norma
 }
 @keyframes page-in { from { opacity: 0; } }
 @keyframes bar-in { from { transform: scaleY(0); } }
+
+/* Refresh: green counter header, one headline figure per screen, flat surfaces, clearer text. */
+:root { --muted: #5d7067; --bg: #edf3f0; }
+.app .top { background: #075b45; color: #fff; border: 0; border-radius: 0 0 20px 20px; }
+.top .brand small { color: #c7e8dc; }
+.top .logo { background: #fff; color: #075b45; }
+.top .icon { background: #ffffff1a; border-color: #ffffff2e; color: #fff; width: 40px; height: 40px; }
+@media (hover: hover) { .top .icon:hover { background: #ffffff33; } }
+.summary > .card.dark { grid-column: 1 / -1; padding: 18px 16px; }
+.summary > .card.dark .amount { font-size: 32px; }
+.summary > .card.dark + .card + .card + .card { grid-column: 1 / -1; }
+.card, .mini, .action, .menu-tile { box-shadow: none; }
+.card.dark { box-shadow: none; }
+.card label, .sub, .mini small, .brand small { font-size: 11px; }
+.action, .section button { font-size: 11px; }
+.primary, .secondary { min-height: 44px; }
+.qty-control button { min-width: 36px; min-height: 36px; }
+.search input:focus, .field input:focus, .field select:focus { border-color: var(--g); box-shadow: 0 0 0 3px #087a5a26; }
+:focus-visible { outline: 2px solid #0b966c; outline-offset: 2px; }
+.top :focus-visible { outline-color: #fff; }
