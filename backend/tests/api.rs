@@ -96,3 +96,41 @@ async fn api_contract(pool: PgPool) {
         original.matches("</script>").count() + 1
     );
 }
+
+#[sqlx::test(migrations = "./migrations")]
+async fn tenants_are_isolated_and_trial_expires(pool: PgPool) {
+    let app = kasirku_server::build(pool.clone(), Some(("kasir", "rahasia")), true);
+    for name in ["toko-a", "toko-b"] {
+        assert!(kasirku_server::accounts::register(&pool, name, "password1").await.unwrap());
+    }
+    assert!(!kasirku_server::accounts::register(&pool, "toko-a", "password2").await.unwrap());
+    let (a, b) = ("Basic dG9rby1hOnBhc3N3b3JkMQ==", "Basic dG9rby1iOnBhc3N3b3JkMQ==");
+    let send = |auth: &'static str, method: &'static str, body: String| {
+        let req = Request::builder()
+            .method(method)
+            .uri("/api/state")
+            .header(header::AUTHORIZATION, auth)
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from(body))
+            .unwrap();
+        let app = app.clone();
+        async move {
+            let res = app.oneshot(req).await.unwrap();
+            let status = res.status();
+            let bytes = res.into_body().collect().await.unwrap().to_bytes();
+            (status, String::from_utf8_lossy(&bytes).into_owned())
+        }
+    };
+    let put = json!({"baseVersion": 0, "state": {"pos_store": "Milik A"}}).to_string();
+    assert_eq!(send(a, "PUT", put.clone()).await.0, StatusCode::OK);
+    assert!(send(a, "GET", String::new()).await.1.contains("Milik A"));
+    for other in [b, AUTH] {
+        assert!(!send(other, "GET", String::new()).await.1.contains("Milik A"));
+    }
+    sqlx::query("UPDATE accounts SET active_until = now() - interval '1 day' WHERE username = 'toko-b'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert_eq!(send(b, "PUT", put).await.0, StatusCode::PAYMENT_REQUIRED);
+    assert_eq!(send(b, "GET", String::new()).await.0, StatusCode::OK);
+}
