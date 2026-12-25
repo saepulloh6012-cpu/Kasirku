@@ -20,7 +20,7 @@ interface ListProps<T> {
   /** Changing this scrolls back to the top, e.g. a new search term. */
   resetKey?: string;
 }
-/** Windowed list: only the rows near the viewport are in the DOM. */
+/** Windowed list that scrolls with the page (no inner scroll box to trap a finger): only the rows near the viewport are in the DOM. */
 export function VirtualList<T>({ id, items, row, empty, rowHeight = 76, busy, resetKey }: ListProps<T>) {
   const host = useRef<HTMLDivElement>(null);
   const [view, setView] = useState({ top: 0, height: 620 });
@@ -28,14 +28,22 @@ export function VirtualList<T>({ id, items, row, empty, rowHeight = 76, busy, re
   const measure = () => {
     frame.current = 0;
     const el = host.current;
-    if (el) setView({ top: el.scrollTop, height: el.clientHeight });
+    if (el) setView({ top: Math.max(0, -el.getBoundingClientRect().top), height: window.innerHeight });
   };
   useEffect(() => {
-    if (host.current) host.current.scrollTop = 0;
+    // A new search starts at the first result, if the top of the list is above the screen.
+    const top = host.current?.getBoundingClientRect().top ?? 0;
+    if (top < 0) window.scrollBy({ top: top - 90, behavior: 'instant' });
   }, [resetKey]);
   useEffect(() => {
     measure();
-    return () => { cancelAnimationFrame(frame.current); frame.current = 0; };
+    const later = () => { frame.current ||= requestAnimationFrame(measure); };
+    window.addEventListener('scroll', later, { passive: true });
+    window.addEventListener('resize', later);
+    return () => {
+      window.removeEventListener('scroll', later); window.removeEventListener('resize', later);
+      cancelAnimationFrame(frame.current); frame.current = 0;
+    };
   }, [items]);
   const start = Math.max(0, Math.floor(view.top / rowHeight) - 5);
   const end = Math.min(items.length, Math.ceil((view.top + view.height) / rowHeight) + 7);
@@ -44,8 +52,7 @@ export function VirtualList<T>({ id, items, row, empty, rowHeight = 76, busy, re
       <span><strong id={`${id}Count`}>{items.length.toLocaleString('id-ID')}</strong> data</span>
       <span>Gulir untuk melihat lainnya</span>
     </div>
-    <div ref={host} className={`virtual-list${busy ? ' virtual-searching' : ''}`} id={id} role="list" aria-label="Daftar data"
-      onScroll={() => { frame.current ||= requestAnimationFrame(measure); }}>
+    <div ref={host} className={`virtual-list${busy ? ' virtual-searching' : ''}`} id={id} role="list" aria-label="Daftar data">
       {items.length === 0 ? <Empty>{empty}</Empty> :
         <div className="virtual-spacer" style={{ height: items.length * rowHeight }}>
           {items.slice(start, end).map((item, i) =>

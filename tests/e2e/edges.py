@@ -57,9 +57,9 @@ def run(browser, path):
     # long list: a toast must not move the scroll position
     js("""()=>{for(let i=0;i<3000;i++)products.push({id:100+i,name:'Barang '+i,sku:'B'+i,price:1000,cost:500,stock:5,cat:'Lainnya'})}""")
     js("document.querySelector('.chip').click()"); go('home'); go('pos')
-    js("document.getElementById('posProductList').scrollTop=60000"); wait()
+    js("(e=>e.scrollHeight>e.clientHeight+5?e.scrollTop=60000:window.scrollTo({top:60000,behavior:'instant'}))(document.getElementById('posProductList'))"); wait()
     click('button[aria-label="Notifikasi"]'); wait(2500)
-    note('posisi gulir bertahan', js("document.getElementById('posProductList').scrollTop"))
+    note('posisi gulir bertahan', js("document.getElementById('posProductList').scrollTop+window.scrollY>1000"))
     note('baris terlihat', 'Barang' in g.inner_text('#posProductList'))
     note('DOM tetap ringan', js("document.querySelectorAll('#posProductList .virtual-row').length") < 40)
     ctx.close()

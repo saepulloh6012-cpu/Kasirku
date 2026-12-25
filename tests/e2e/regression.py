@@ -84,7 +84,7 @@ def scenario(t):
         t.wait()
         t.js("document.querySelectorAll('[data-new]').forEach(e=>e.style.display='none')")  # features the legacy UI lacks
         modal = t.js("document.getElementById('modalback').classList.contains('show')")
-        seen.append((label, norm(g.inner_text('#view') + (g.inner_text('#modalBody') if modal else '')), norm(t.state())))
+        seen.append((label, norm(without_stock_rows(g.inner_text('#view')) + (g.inner_text('#modalBody') if modal else '')), norm(t.state())))
     def tap(name): g.locator('.pos-tap-product', has_text=name).first.click()
     see('beranda awal')
     # cart: quantity, temporary price, discount, note
@@ -161,6 +161,10 @@ def without_change(screen):
     """Intentional difference: the original counts the Rp2.000 change of demo sale TRX-001 as income."""
     return re.sub(r'(Pendapatan (?:masuk|diterima)\s+Rp\s)([\d.]+)',
                   lambda m: m[0] if m[2] == '0' else m[1] + f"{int(m[2].replace('.', '')) - 2000:,}".replace(',', '.'), str(screen))
+
+def without_stock_rows(screen):
+    """The stock list now scrolls with the page, so different rows are on screen; stock values are compared as data."""
+    return re.split('Stok saat ini', screen)[0]
 
 def without_button(screen):
     return str(screen).replace('Tambah data contoh\n', '')  # new in this version

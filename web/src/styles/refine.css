@@ -55,3 +55,8 @@ p.badge.warn { @apply block whitespace-normal rounded-xl px-3 py-2 leading-norma
 
 /* Logo gambar: tanpa latar kotak bawaan. */
 .top img.logo { background: none; box-shadow: none; border: 0; padding: 0; object-fit: contain; }
+
+/* Satu scroll untuk seluruh halaman: daftar panjang tidak punya kotak scroll sendiri. */
+.virtual-list, .product-page .virtual-list { height: auto; min-height: 0; max-height: none; overflow: visible; contain: none; scrollbar-gutter: auto; }
+html, body, .app { overscroll-behavior-y: auto; }
+.virtual-row { content-visibility: visible; }

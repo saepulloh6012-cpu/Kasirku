@@ -20,7 +20,7 @@ export const repaint = () => flushSync(paint);
 /** Draw a screen afresh without moving the navigation highlight. */
 export function show(view: PageKey) { ui.view = view; ui.revision++; repaint(); }
 export function render() { ui.draftsHistory = false; show(state.page); }
-export function go(page: PageKey) { state.page = page; render(); }
+export function go(page: PageKey) { state.page = page; render(); window.scrollTo({ top: 0, behavior: 'instant' }); }
 export function showDrafts(history = false) { ui.draftsHistory = history; show('drafts'); }
 
 let toastTimer = 0;
