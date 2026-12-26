@@ -1,6 +1,6 @@
 // Halaman aplikasi disimpan per versi. Online selalu memakai server; cache hanya cadangan.
 // Data /api tidak pernah di-cache.
-const CACHE = 'kasirku-6a9965372eeb5b2b';
+const CACHE = 'kasirku-1376d8541643f4dd';
 const HOME = new URL('./', self.location).pathname; // "/" di server, "/Kasirku/" di GitHub Pages
 
 self.addEventListener('install', e => e.waitUntil((async () => {
