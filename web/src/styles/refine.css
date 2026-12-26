@@ -165,3 +165,23 @@ html, body { overflow-x: clip; }
 .settings .rows .tool-btn::after { content: "›"; font-size: 20px; color: #9aa8a3; }
 .settings .rows .tool-note { margin: 10px 16px; }
 .settings .rows.danger .tool-btn { color: #b42318; }
+
+/* Rasa aplikasi Android: tanpa kedip sentuh, daftar berkartu, kolom cari bulat, lembar bawah. */
+html { -webkit-tap-highlight-color: transparent; }
+body { overscroll-behavior-y: contain; }
+button, .bottom { user-select: none; -webkit-user-select: none; }
+.virtual-row::before { content: ""; position: absolute; inset: 3px 0; z-index: -1; background: #fff; border: 1px solid #e3ece8; border-radius: 16px; }
+.virtual-row > * { padding-left: 12px !important; padding-right: 10px !important; border-color: transparent !important; background: transparent !important; box-shadow: none !important; }
+.search input { border-radius: 999px; }
+.bottom .ico { display: flex; align-items: center; justify-content: center; width: 52px; height: 28px; margin: 0 auto 2px; border-radius: 999px; transition: background-color .2s ease-out; }
+.bottom .active { background: transparent; }
+.bottom .active .ico { background: #d8efe6; color: #06654a; }
+.empty { background: #fff; border: 1px dashed #d5e3dd; border-radius: 16px; padding: 28px 18px; }
+.virtual-list .empty { margin-top: 4px; }
+@media (max-width: 699px) {
+  .modalback { padding: 0 !important; align-items: flex-end !important; }
+  .modalback .modal { width: 100%; max-width: none; margin: 0; border-radius: 26px 26px 0 0; max-height: 92dvh; padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+  .modal .modalhead { position: relative; }
+  .modal .modalhead::before { content: ""; position: absolute; top: -10px; left: calc(50% - 20px); width: 40px; height: 4px; border-radius: 99px; background: #d3ddd9; }
+}
+.bottom button.active::before, .bottom button.active::after { display: none; }
