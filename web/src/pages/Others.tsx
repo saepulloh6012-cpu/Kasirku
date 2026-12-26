@@ -1,3 +1,4 @@
+import { contacts, customerKey, editContact } from '../whatsapp';
 import { PaperSelect } from '../modals/Sale';
 import { isIOS } from '../ios-print';
 import { canBluetooth, connectPrinter, printerConnected } from '../bluetooth';
@@ -33,14 +34,18 @@ export function Customers() {
     if (new Date(s.date) > new Date(x.last)) x.last = s.date;
     map.set(key, x);
   }
+  const book = contacts();
+  for (const [key, c] of Object.entries(book)) if (!map.has(key)) map.set(key, { name: c.name, count: 0, total: 0, due: 0, last: '' });
   const rows = [...map.values()].sort((a, b) => b.total - a.total);
   return <>
     <div className="card dark"><label>Pelanggan tercatat dari transaksi</label><div className="amount">{rows.length.toLocaleString('id-ID')}</div>
       <div className="sub">Ringkasan otomatis dari riwayat penjualan</div></div>
+    <div data-new><button id="addContact" className="primary" style={{ width: '100%' }} onClick={() => editContact()}>+ Tambah pelanggan</button></div>
     <Section title="Daftar pelanggan"><small>{rows.length} nama</small></Section>
-    {rows.length ? rows.map(x => <div className="listrow" key={x.name}>
+    {rows.length ? rows.map(x => <div className={`listrow${x.name === 'Pelanggan umum' ? '' : ' contact'}`} key={x.name} onClick={() => x.name !== 'Pelanggan umum' && editContact(x.name)}>
       <div className="picon">👤</div>
-      <div className="grow"><b>{x.name}</b><small>{x.count} transaksi · Terakhir {new Date(x.last).toLocaleDateString('id-ID')}</small></div>
+      <div className="grow"><b>{x.name}</b><small>{x.count} transaksi{x.last && ` · Terakhir ${new Date(x.last).toLocaleDateString('id-ID')}`}</small>
+        {x.name !== 'Pelanggan umum' && <small data-new className="wa-num">{book[customerKey(x.name)]?.phone || '+ No. WhatsApp'}</small>}</div>
       <div className="right">{money(x.total)}<br /><span className={`badge ${x.due > 0 ? 'warn' : ''}`}>Piutang {money(x.due)}</span></div>
     </div>) : <Empty>Belum ada data pelanggan. Nama pelanggan akan muncul dari transaksi kasir.</Empty>}
     <p className="tool-note">Daftar ini dirangkum dari transaksi tersimpan; belum merupakan master pelanggan terpisah.</p>

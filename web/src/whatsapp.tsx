@@ -1,8 +1,9 @@
 // Struk dan pengingat tagihan lewat WhatsApp (wa.me): tanpa printer dan tanpa biaya layanan.
 import { useState } from 'react';
+import { Field } from './components/common';
 import { money, outstanding, qtyText, subtotal } from './calc';
 import { cashierName, storeName } from './store';
-import { toast } from './ui';
+import { closeModal, openModal, render, toast } from './ui';
 import type { Sale } from './types';
 
 const WIDTH = 28; // muat di layar HP tanpa terlipat
@@ -43,20 +44,50 @@ export function waNumber(input: string) {
   return n.length >= 9 && n.length <= 15 ? n : null;
 }
 
-const saved = (): Record<string, string> => { try { return JSON.parse(localStorage.getItem('pos_wa') || '{}'); } catch { return {}; } };
+export interface Contact { name: string; phone: string }
+export const customerKey = (name: string) => name.trim().toLocaleLowerCase('id-ID');
+// Dipisah per akun bila memakai server, agar akun lain di browser ini tidak melihat nomor pelanggan.
+export const contactsKey = () => { const t = (window as any).KASIR_TENANT; return t ? `pos_wa_${t}` : 'pos_wa'; };
 
+export function contacts(): Record<string, Contact> {
+  try {
+    const raw = JSON.parse(localStorage.getItem(contactsKey()) || '{}') || {};
+    return Object.fromEntries(Object.entries(raw).map(([k, v]: [string, any]) =>
+      [k, typeof v === 'string' ? { name: k, phone: v } : { name: String(v?.name || k), phone: String(v?.phone || '') }]));
+  } catch { return {}; }
+}
+export function saveContacts(all: Record<string, Contact>) {
+  try { localStorage.setItem(contactsKey(), JSON.stringify(all)); return true; }
+  catch { toast('Penyimpanan penuh. Nomor belum tersimpan.'); return false; }
+}
+
+function ContactForm({ name: fixed }: { name?: string }) {
+  const [name, setName] = useState(fixed || '');
+  const [phone, setPhone] = useState(() => (fixed && contacts()[customerKey(fixed)]?.phone) || '');
+  function save() {
+    const key = customerKey(name), all = contacts();
+    if (!key) return toast('Nama pelanggan wajib diisi');
+    if (waNumber(phone) === null || (!fixed && !phone.trim())) return toast('Nomor WhatsApp tidak valid');
+    if (phone.trim()) all[key] = { name: name.trim(), phone: phone.trim() };
+    else delete all[key];
+    if (!saveContacts(all)) return;
+    closeModal(); render(); toast('Data pelanggan tersimpan');
+  }
+  return <>
+    <Field label="Nama pelanggan"><input id="contactName" maxLength={80} autoComplete="off" readOnly={!!fixed} value={name} onChange={e => setName(e.target.value)} /></Field>
+    <Field label="Nomor WhatsApp"><input id="contactPhone" type="tel" inputMode="tel" placeholder="0812 3456 7890" value={phone} onChange={e => setPhone(e.target.value)} /></Field>
+    <button className="primary" style={{ width: '100%' }} onClick={save}>Simpan pelanggan</button>
+  </>;
+}
+export const editContact = (name?: string) => openModal(name ? 'Nomor WhatsApp' : 'Tambah pelanggan', <ContactForm name={name} />);
+
+/** Nomor diambil dari data pelanggan; bila belum ada, kontak dipilih di WhatsApp. */
 export function WhatsAppSend({ s, reminder = false }: { s: Sale; reminder?: boolean }) {
-  const who = (s.customer || '').trim().toLowerCase();
-  const [phone, setPhone] = useState(() => (who && saved()[who]) || '');
   function send() {
-    const n = waNumber(phone);
-    if (n === null) return toast('Nomor WhatsApp tidak valid');
-    if (who && n) { try { localStorage.setItem('pos_wa', JSON.stringify({ ...saved(), [who]: phone.trim() })); } catch { /* penyimpanan penuh */ } }
+    const n = waNumber(contacts()[customerKey(s.customer || '')]?.phone || '') || '';
     window.open(`https://wa.me/${n}?text=${encodeURIComponent(waText(s, reminder))}`, '_blank', 'noopener');
   }
   return <div data-new className="wa-send">
-    <input id="waNumber" type="tel" inputMode="tel" autoComplete="off" aria-label="Nomor WhatsApp pelanggan"
-      placeholder="Nomor WhatsApp (opsional)" value={phone} onChange={e => setPhone(e.target.value)} />
     <button type="button" id="waSend" onClick={send}>{reminder ? 'Tagih lewat WhatsApp' : 'Kirim struk lewat WhatsApp'}</button>
   </div>;
 }

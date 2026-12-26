@@ -10,6 +10,7 @@
   const JSON_KEYS = ['pos_state', 'pos_cart_drafts', 'pos_deleted_drafts'];
   const KEYS = [...JSON_KEYS, 'pos_store', 'pos_cashier'];
   const META = 'pos_sync_meta';
+  window.KASIR_TENANT = TENANT;
   const set = Storage.prototype.setItem, remove = Storage.prototype.removeItem;
   let base = boot.version, synced = '', hash = null, mark = null, dirty = false, busy = false, timer = 0, delay = 2000, warned = false;
 

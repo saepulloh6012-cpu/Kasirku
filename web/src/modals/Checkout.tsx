@@ -6,6 +6,7 @@ import { persist } from '../actions';
 import { cashierLogin } from '../role';
 import { Field } from '../components/common';
 import { receipt } from './Sale';
+import { contacts } from '../whatsapp';
 import type { Sale } from '../types';
 
 export function checkout() {
@@ -87,7 +88,8 @@ function Checkout() {
       <div className="totalrow"><span>Total {qtyOf(state.cart)} item</span><span>{state.cart.length} jenis produk</span></div>
       <strong>{money(sum)}</strong>
     </div>
-    <Field label="Nama pelanggan"><input id="customerName" maxLength={80} placeholder="Nama pelanggan (wajib untuk piutang)" autoComplete="name" value={customer} onChange={e => setCustomer(e.target.value)} /></Field>
+    <Field label="Nama pelanggan"><input id="customerName" maxLength={80} placeholder="Nama pelanggan (wajib untuk piutang)" list="contactList" autoComplete="off" value={customer} onChange={e => setCustomer(e.target.value)} /></Field>
+    <datalist id="contactList">{Object.values(contacts()).map(c => <option key={c.name} value={c.name} />)}</datalist>
     <Field label="Status pembayaran"><select id="paymentType" value={type} onChange={e => changeType(e.target.value)}>
       <option value="Lunas">Lunas</option><option value="Tempo">Piutang / Bayar nanti</option></select></Field>
     <Field label="Metode pembayaran"><select id="paymethod" value={method} onChange={e => changeMethod(e.target.value)}>

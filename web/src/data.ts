@@ -1,3 +1,4 @@
+import { contacts, contactsKey, saveContacts } from './whatsapp';
 // CSV and backup import/export, and full reset. File formats are unchanged.
 import { collected, levelsText, outstanding, parseLevels, saleProfit, UNITS, validQty } from './calc';
 import { cashierName, demoProducts, invalidateSearch, persistDrafts, state, storeName } from './store';
@@ -163,7 +164,7 @@ export function addDemoProducts() {
 export function exportBackup() {
   const { products, sales, purchaseHistory, cartDrafts, deletedDrafts } = state;
   const data = { format: 'POS-MOBILE-BACKUP', version: 5, products, sales, purchaseHistory, cartDrafts, deletedDrafts,
-    settings: { store: storeName(), cashier: cashierName() }, exportedAt: new Date().toISOString() };
+    settings: { store: storeName(), cashier: cashierName() }, ...(Object.keys(contacts()).length ? { customers: contacts() } : {}), exportedAt: new Date().toISOString() };
   download('pos-backup-' + new Date().toISOString().slice(0, 10) + '.json', JSON.stringify(data), 'application/json');
   toast('Backup lengkap berhasil dibuat');
 }
@@ -203,6 +204,7 @@ export function restoreBackupFile(input: HTMLInputElement) {
     try {
       localStorage.setItem('pos_cart_drafts', JSON.stringify(state.cartDrafts));
       localStorage.setItem('pos_deleted_drafts', JSON.stringify(state.deletedDrafts));
+      if (data.customers) saveContacts({ ...contacts(), ...data.customers });
       if (data.settings) {
         localStorage.setItem('pos_store', String(data.settings.store || 'Toko Sejahtera'));
         localStorage.setItem('pos_cashier', String(data.settings.cashier || 'Admin'));
@@ -214,7 +216,7 @@ export function restoreBackupFile(input: HTMLInputElement) {
 }
 
 export function resetAllData() {
-  localStorage.removeItem('pos_wa'); // nomor WhatsApp pelanggan
+  localStorage.removeItem(contactsKey()); // nomor WhatsApp pelanggan
   const old = snapshot();
   Object.assign(state, { products: [], sales: [], purchaseHistory: [], cartDrafts: [], deletedDrafts: [] });
   if (!persist()) { Object.assign(state, old); return; }
