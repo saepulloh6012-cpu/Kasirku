@@ -1,3 +1,4 @@
+import { PaperSelect } from '../modals/Sale';
 import { isIOS } from '../ios-print';
 import { canBluetooth, connectPrinter, printerConnected } from '../bluetooth';
 import { useState } from 'react';
@@ -107,15 +108,19 @@ export function Settings() {
     repaint();
     toast('Pengaturan disimpan');
   }
-  return <>
+  return <div className="settings">
+    <div className="pref-title" data-new>Profil toko</div>
+    <div className="pref">
     <Field label="Nama toko"><input id="storeName" value={store} onChange={e => setStore(e.target.value)} /></Field>
     <Field label="Nama kasir"><input id="cashier" value={cashier} onChange={e => setCashier(e.target.value)} /></Field>
     <Field label="Mata uang"><select disabled><option>IDR — Rupiah</option></select></Field>
     <button className="primary" style={{ width: '100%' }} onClick={save}>Simpan pengaturan</button>
+    </div>
     <Head />
-    {hasServer() && <CashierAccounts />}
-    <PrinterSetting />
+    {hasServer() && <div className="pref"><CashierAccounts /></div>}
+    <div className="pref"><PrinterSetting /><div data-new><PaperSelect /></div></div>
     <Section title="Backup & pemulihan data" />
+    <div className="pref rows">
     <div className="data-tools">
       <button className="tool-btn primary-lite" onClick={exportBackup}>↓ Backup semua data</button>
       <button className="tool-btn" onClick={() => document.getElementById('backupImportFile')!.click()}>↑ Pulihkan backup</button>
@@ -125,9 +130,12 @@ export function Settings() {
       <button className="tool-btn" onClick={downloadProductTemplate}>Template produk</button>
     </div>
     <div className="data-tools"><button className="tool-btn" onClick={addDemoProducts}>Tambah data contoh</button></div>
+    </div>
     <Section title="Zona reset" />
+    <div className="pref rows danger">
     <p className="tool-note">Reset akan menghapus seluruh produk dan riwayat transaksi dari perangkat ini. Unduh backup terlebih dahulu.</p>
     <button className="tool-btn danger-lite" style={{ width: '100%' }} onClick={() => openModal('Reset seluruh data', <ResetConfirm />)}>Reset seluruh data perangkat</button>
+    </div>
     <p style={{ fontSize: 11, color: 'var(--muted)', marginTop: 14 }}>Data disimpan lokal di browser/perangkat ini, bukan tersinkron otomatis antarperangkat. Backup JSON dapat dipindahkan ke perangkat lain; lakukan backup manual secara rutin. Backup cloud otomatis belum tersedia. Untuk operasi multi-kasir dan ratusan ribu data, gunakan server database, autentikasi, audit log, serta backup otomatis terjadwal; fitur lokal ini bukan pengganti layanan cloud.</p>
-  </>;
+  </div>;
 }

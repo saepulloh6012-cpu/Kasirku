@@ -9,7 +9,7 @@ import { isIOS, shareReceipt } from '../ios-print';
 import { paperWidth, printReceipt, setPaperWidth } from '../print';
 import type { Sale } from '../types';
 
-function PaperSelect() {
+export function PaperSelect() {
   const [paper, setPaper] = useState(paperWidth);
   return <div data-new>
     <Field label="Kertas printer thermal"><select id="paperWidth" value={paper}

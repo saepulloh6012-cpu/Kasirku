@@ -151,3 +151,17 @@ html, body { overflow-x: clip; }
 @keyframes from-tap {
   from { opacity: 0; scale: .9; translate: calc((var(--tap-x, 50vw) - 50vw) * .3) calc((var(--tap-y, 80vh) - 65vh) * .3); }
 }
+
+/* Pengaturan bergaya Android: kelompok dalam kartu, aksi sebagai baris yang mudah diketuk. */
+.settings .pref-title { font-size: 12px; font-weight: 700; color: #0b7658; margin: 4px 4px 8px; }
+.settings .pref { background: #fff; border: 1px solid #e3ece8; border-radius: 18px; padding: 14px; margin-bottom: 16px; }
+.settings .pref > :first-child, .settings .pref > [data-new] > :first-child { margin-top: 0; }
+.settings .pref > :last-child { margin-bottom: 0; }
+.settings .rows { padding: 4px 0; overflow: hidden; }
+.settings .rows .data-tools { display: block; margin: 0; }
+.settings .rows .tool-btn { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 56px;
+  padding: 0 16px !important; margin: 0; border: 0; border-bottom: 1px solid #eef3f1; border-radius: 0; background: none; text-align: left; font-size: 14px; }
+.settings .rows > :last-child, .settings .rows > :last-child .tool-btn { border-bottom: 0; }
+.settings .rows .tool-btn::after { content: "›"; font-size: 20px; color: #9aa8a3; }
+.settings .rows .tool-note { margin: 10px 16px; }
+.settings .rows.danger .tool-btn { color: #b42318; }
