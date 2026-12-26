@@ -5,6 +5,7 @@ import { closeModal, openModal, show, toast } from '../ui';
 import { persist } from '../actions';
 import { cashierLogin } from '../role';
 import { Field } from '../components/common';
+import { WhatsAppSend } from '../whatsapp';
 import type { Sale } from '../types';
 
 export function collectReceivable(id: string) {
@@ -35,5 +36,6 @@ function Receivable({ s }: { s: Sale }) {
     <Field label="Metode pembayaran"><select id="collectMethod" value={method} onChange={e => setMethod(e.target.value)}>
       {['Tunai', 'QRIS', 'Transfer bank', 'Kartu debit'].map(m => <option key={m}>{m}</option>)}</select></Field>
     <button className="primary" style={{ width: '100%' }} onClick={save}>Simpan pembayaran</button>
+    <WhatsAppSend s={s} reminder />
   </>;
 }

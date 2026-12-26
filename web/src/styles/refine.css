@@ -185,3 +185,8 @@ button, .bottom { user-select: none; -webkit-user-select: none; }
   .modal .modalhead::before { content: ""; position: absolute; top: -10px; left: calc(50% - 20px); width: 40px; height: 4px; border-radius: 99px; background: #d3ddd9; }
 }
 .bottom button.active::before, .bottom button.active::after { display: none; }
+
+/* Kirim lewat WhatsApp */
+.wa-send { display: grid; gap: 8px; margin-top: 13px; }
+.wa-send input { width: 100%; min-height: 44px; padding: 0 14px; font-size: 16px; border: 1px solid #dbe7e2; border-radius: 14px; }
+.wa-send button { min-height: 44px; border: 0; border-radius: 14px; background: #128c4a; color: #fff; font-weight: 700; font-size: 14px; }

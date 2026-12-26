@@ -214,6 +214,7 @@ export function restoreBackupFile(input: HTMLInputElement) {
 }
 
 export function resetAllData() {
+  localStorage.removeItem('pos_wa'); // nomor WhatsApp pelanggan
   const old = snapshot();
   Object.assign(state, { products: [], sales: [], purchaseHistory: [], cartDrafts: [], deletedDrafts: [] });
   if (!persist()) { Object.assign(state, old); return; }

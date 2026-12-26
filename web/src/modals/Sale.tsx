@@ -7,6 +7,7 @@ import { escposData, isAndroid, rawbtUrl } from '../escpos';
 import { printBluetooth } from '../bluetooth';
 import { isIOS, shareReceipt } from '../ios-print';
 import { paperWidth, printReceipt, setPaperWidth } from '../print';
+import { WhatsAppSend } from '../whatsapp';
 import type { Sale } from '../types';
 
 export function PaperSelect() {
@@ -44,6 +45,7 @@ export function receipt(s: Sale) {
       <a id="rawbtPrint" href="#" style={{ display: 'block', textAlign: 'center', fontSize: 11, marginTop: 8, color: 'var(--muted)' }}
         onClick={e => { e.currentTarget.href = rawbtUrl(s); }}>Printer tidak muncul? Print lewat RawBT</a>
     </>}
+    <WhatsAppSend s={s} />
     <button className="primary" style={{ width: '100%', marginTop: 13 }} onClick={() => { closeModal(); go('home'); }}>Selesai</button>
     <button className="secondary" style={{ width: '100%', marginTop: 8 }} onClick={printReceipt}>Cetak / Simpan PDF</button>
     <PaperSelect />
