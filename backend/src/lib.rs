@@ -347,3 +347,35 @@ async fn put_state(
             .into_response(),
     })
 }
+
+/// Menolak URL Supabase yang pasti gagal di Vercel, dengan pesan yang bisa ditindaklanjuti.
+pub fn check_vercel_database_url(url: &str) -> Result<(), &'static str> {
+    let host = url.rsplit('@').next().unwrap_or(url);
+    let supabase = host.contains(".supabase.co") || host.contains(".pooler.supabase.com");
+    if !url.starts_with("postgres://") && !url.starts_with("postgresql://") {
+        Err("DATABASE_URL harus diawali postgresql:// (salin dari Supabase > Connect > Session pooler)")
+    } else if url.contains("[YOUR-PASSWORD]") {
+        Err("DATABASE_URL masih berisi [YOUR-PASSWORD]; ganti dengan password database")
+    } else if supabase && host.contains(":6543") {
+        Err("DATABASE_URL memakai Transaction pooler (6543); pakai Session pooler (port 5432)")
+    } else if host.starts_with("db.") && host.contains(".supabase.co") {
+        Err("DATABASE_URL memakai Direct connection; pakai Session pooler (Connect > Session pooler)")
+    } else {
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod url_tests {
+    use super::check_vercel_database_url as check;
+
+    #[test]
+    fn only_the_session_pooler_shape_of_supabase_passes() {
+        let pooler = "postgresql://postgres.abc:pw@aws-0-ap-southeast-1.pooler.supabase.com";
+        assert!(check(&format!("{pooler}:5432/postgres?sslmode=require")).is_ok());
+        assert!(check(&format!("{pooler}:6543/postgres")).is_err());
+        assert!(check("postgresql://postgres:pw@db.abc.supabase.co:5432/postgres").is_err());
+        assert!(check("postgresql://postgres:[YOUR-PASSWORD]@x/postgres").is_err());
+        assert!(check("https://abc.supabase.co").is_err());
+    }
+}

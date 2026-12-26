@@ -24,8 +24,34 @@ Jangan memakai database produksi untuk Preview.
 
 3. **Deploy**, lalu buka `/healthz` (harus `ok`), kemudian `/`.
 
-## Memindahkan data
-Di aplikasi lama: **Pengaturan → Backup semua data**. Di Vercel: **Pulihkan backup**.
+## 3. Cek hasil
+
+```
+scripts/cek-deploy.sh https://nama.vercel.app nama-login
+```
+
+Semua baris harus `OK`. Di HP, cukup buka `/healthz` lalu login.
+
+## 4. Pindahkan data dari versi lama (github.io)
+
+Data tidak pindah sendiri karena alamatnya berbeda. Lakukan di **HP yang menyimpan data**, saat toko tutup:
+
+1. Di aplikasi lama: **Pengaturan → Backup semua data**. Catat jumlah produk dan transaksi.
+2. Pastikan file backup di bawah 4 MB. Lebih besar dari itu, pakai server Docker atau Render, bukan Vercel.
+3. Buka alamat Vercel, login sebagai pemilik, lalu **Pengaturan → Pulihkan backup**. Data contoh akan diganti.
+4. Tunggu label sinkron hilang, lalu cocokkan jumlah produk dan transaksi di perangkat lain.
+5. Instal aplikasi dari alamat baru. Jangan hapus aplikasi lama sebelum semuanya cocok, dan jangan berjualan di keduanya.
+
+Nomor WhatsApp pelanggan ikut dipulihkan, tetapi hanya di perangkat tempat Anda memulihkan.
+
+## Jika gagal
+
+| Gejala | Periksa |
+| --- | --- |
+| `/healthz` error 500 | Vercel → **Logs**. Pesan `DATABASE_URL ...` menjelaskan yang salah. Setelah mengubah variabel, **Redeploy**. |
+| `password authentication failed` | Password database salah, atau karakter khusus belum di-URL-encode. |
+| Error setelah lama tidak dipakai | Project Supabase Free dijeda; aktifkan lagi dari dashboard. |
+| Login selalu ditolak | `POS_USER` dan `POS_PASSWORD` di Vercel (Production). |
 
 ## Batasan
 - Paket gratis (Hobby) Vercel hanya untuk non-komersial. Untuk berjualan secara gratis, pakai [DEPLOY-GRATIS.md](DEPLOY-GRATIS.md).

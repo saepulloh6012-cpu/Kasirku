@@ -13,7 +13,8 @@ fn required(name: &str) -> Result<String, Error> {
 
 #[tokio::main]
 async fn main() -> Result<(), Error> {
-    let url = required("DATABASE_URL")?;
+    let url = required("DATABASE_URL")?.trim().to_string();
+    kasirku_server::check_vercel_database_url(&url)?;
     let (user, pass) = (required("POS_USER")?, required("POS_PASSWORD")?);
     // Sedikit koneksi per instance: pooler Supabase dibagi oleh semua instance.
     let pool = PgPoolOptions::new()
