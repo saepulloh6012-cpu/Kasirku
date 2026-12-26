@@ -127,3 +127,27 @@ html, body, .app { overscroll-behavior-y: auto; }
 /* `hidden` membuat body/.app menjadi wadah gulir sehingga header sticky ikut tergulung; `clip` tidak. */
 html, body { overflow-x: clip; }
 .app { overflow: clip; }
+
+/* Kerapian: angka kartu statistik sejajar, placeholder panjang tidak terpotong kasar. */
+.quickstats > * { display: flex; flex-direction: column; }
+.quickstats > * > b, .quickstats > * > strong { margin-top: auto; }
+.modal input::placeholder { font-size: 12px; text-overflow: ellipsis; }
+
+/* Gerak: ease-out 200–300 ms, jeda 50 ms, tekan 0.96, dialog tumbuh dari arah ketukan. */
+@media (prefers-reduced-motion: no-preference) {
+  button:not(:disabled) { transition: scale .25s cubic-bezier(.34, 1.56, .64, 1), background-color .2s ease-out; }
+  button:not(:disabled):active { scale: .96; transition-duration: .08s; }
+  .page-enter > :not(.cartbar) { animation: rise .25s cubic-bezier(.22, 1, .36, 1) backwards; }
+  .page-enter > :nth-child(2) { animation-delay: 50ms; }
+  .page-enter > :nth-child(3) { animation-delay: 100ms; }
+  .page-enter > :nth-child(4) { animation-delay: 150ms; }
+  .page-enter > :nth-child(n+5) { animation-delay: 200ms; }
+  #modalback.show .modal { animation: from-tap .25s cubic-bezier(.22, 1, .36, 1) backwards; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; transition-duration: .01ms !important; }
+}
+@keyframes rise { from { opacity: 0; translate: 0 8px; } }
+@keyframes from-tap {
+  from { opacity: 0; scale: .9; translate: calc((var(--tap-x, 50vw) - 50vw) * .3) calc((var(--tap-y, 80vh) - 65vh) * .3); }
+}

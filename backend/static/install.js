@@ -1,3 +1,31 @@
+// Posisi ketukan terakhir, agar dialog muncul dari tombol yang diketuk.
+addEventListener('pointerdown', e => {
+  document.documentElement.style.setProperty('--tap-x', e.clientX + 'px');
+  document.documentElement.style.setProperty('--tap-y', e.clientY + 'px');
+}, { capture: true, passive: true });
+
+// Tanda versi baru. Tidak memuat ulang sendiri agar transaksi tidak terganggu.
+(() => {
+  const sw = navigator.serviceWorker;
+  if (!sw) return;
+  let had = !!sw.controller;
+  sw.addEventListener('controllerchange', () => {
+    if (!had) { had = true; return; } // pemasangan pertama, bukan pembaruan
+    if (document.getElementById('updateNotice') || !document.body) return;
+    const b = document.createElement('button');
+    b.id = 'updateNotice'; b.type = 'button'; b.textContent = 'Versi baru tersedia · Ketuk untuk memperbarui';
+    b.style.cssText = 'position:fixed;left:12px;right:12px;margin:0 auto;max-width:420px;bottom:calc(env(safe-area-inset-bottom,0px) + 140px);z-index:16;border:0;border-radius:99px;min-height:44px;padding:0 16px;background:#0b7658;color:#fff;font:600 13px sans-serif;box-shadow:0 4px 14px #0004';
+    b.onclick = () => {
+      if (window.cart?.length && !confirm('Keranjang yang belum dibayar akan dikosongkan. Perbarui sekarang?')) return;
+      location.reload();
+    };
+    document.body.appendChild(b);
+  });
+  const check = () => sw.getRegistration().then(r => r?.update()).catch(() => {});
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+  setInterval(check, 900000);
+})();
+
 // Tombol "Instal aplikasi". Android memakai dialog bawaan; iPhone/iPad hanya bisa lewat menu Bagikan.
 (() => {
   if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) return;
