@@ -138,6 +138,8 @@ export function importProductsFile(input: HTMLInputElement) {
       if (parsed?.length) item.levels = parsed;
       const unlimited = get('stok_tak_terbatas').toLowerCase();
       if (unlimited === 'ya') item.unlimited = true; else if (unlimited === 'tidak') item.unlimited = false;
+      // Master toko tanpa data stok: barang BARU langsung bisa dijual. Barang lama tidak diubah.
+      else if (master && !old && get('stok') === '') item.unlimited = true;
       if (at !== undefined) { next[at] = { ...next[at], ...item }; updated++; }
       else { bySku.set(key, next.length); next.push(item); added++; }
     });
