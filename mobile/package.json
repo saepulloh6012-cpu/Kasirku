@@ -1,0 +1,2 @@
+{ "name": "kasirku-android", "private": true, "scripts": { "prepare-web": "node prepare.mjs" },
+  "dependencies": { "@capacitor/android": "7.4.3", "@capacitor/app": "7.1.0", "@capacitor/cli": "7.4.3", "@capacitor/core": "7.4.3", "@capacitor/filesystem": "7.1.4", "@capacitor/share": "7.0.2" } }
