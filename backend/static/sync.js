@@ -32,7 +32,7 @@
   const restock = (products, sales, sign) => products.map(p => {
     if (p.unlimited) return p;
     const qty = sales.flatMap(s => s.items || []).reduce((n, i) => String(i.id) === String(p.id) ? n + Number(i.qty) : n, 0);
-    return qty ? { ...p, stock: p.stock + sign * qty } : p;
+    return qty ? { ...p, stock: Math.round((p.stock + sign * qty) * 12) / 12 } : p;
   });
   // Jika sejak sinkron terakhir perangkat ini HANYA menambah penjualan, tambahkan ke data server
   // (sekali per ID). Perubahan lain mengembalikan null dan memakai salinan backup seperti biasa.

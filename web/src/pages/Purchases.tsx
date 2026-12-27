@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { isWeighed, money, qtyText, validQty } from '../calc';
+import { isWeighed, money, qtyText, readQty, tidy, validQty } from '../calc';
 import { findProduct, state } from '../store';
 import { show, toast } from '../ui';
 import { persist } from '../actions';
@@ -23,12 +23,12 @@ export function Purchases() {
   function search(value: string) { setText(value); setTerm(fold(value.trim())); setSelected(null); setPack(1); }
   function select(p: Product) { setSelected(p); setPack(1); setText(p.name); setCost(String(p.cost)); }
   function save() {
-    const count = Number(qty) * pack, price = Number(cost) / pack, p = selected && findProduct(selected.id);
+    const count = readQty(qty) * pack, price = Number(cost) / pack, p = selected && findProduct(selected.id);
     if (!p || !validQty(count, p.unit) || count <= 0 || cost.trim() === '' || !Number.isFinite(price) || price < 0)
       return toast('Pilih produk dan periksa jumlah/harga modal');
     if (p.unlimited) return toast('Produk berstok tak terbatas tidak perlu stok masuk');
     const oldStock = p.stock, oldCost = p.cost;
-    p.stock += count; p.cost = price;
+    p.stock = tidy(p.stock + count); p.cost = price;
     const record: Purchase = { id: 'IN-' + Date.now().toString(36).toUpperCase(), date: new Date().toISOString(), productId: p.id,
       productName: p.name, sku: p.sku, qty: count, cost: price, supplier: supplier.trim(), reference: reference.trim() };
     state.purchaseHistory.unshift(record);

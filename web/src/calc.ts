@@ -14,7 +14,12 @@ export const totalOf = (lines: CartLine[]) => lines.reduce((s, x) => s + subtota
 /** Units sold in grocery wholesale; '' is pieces. */
 export const UNITS = ['', 'kg', 'ons', 'gram', 'liter', 'ml', 'pack', 'bungkus', 'sachet', 'renteng', 'lusin', 'kodi', 'gross', 'rim',
   'dus', 'karton', 'bal', 'sak', 'karung', 'peti', 'krat', 'slop', 'ikat', 'butir', 'papan', 'botol', 'kaleng', 'galon', 'jerigen', 'meter', 'roll', 'lembar'];
-/** Sold in quarters. */
+/** 0,333 → tepat 1/3 (begitu juga 2/3, 1 1/3, …). */
+export const third = (n: number) => { const t = Math.round(n * 3) / 3; return Math.abs(n - t) < 0.004 ? t : n; };
+export const readQty = (s: string) => third(Number(s.replace(',', '.')));
+/** Membuang sisa pembulatan stok setelah hitungan pecahan (¼ dan ⅓ = kelipatan 1/12). */
+export const tidy = (n: number) => Math.round(n * 12) / 12;
+/** Sold in quarters or thirds. */
 export const isWeighed = (unit?: string) => unit === 'kg' || unit === 'liter';
 
 /** Charges the largest levels first and the rest at the unit price. */
@@ -24,7 +29,7 @@ export function levelTotal(price: number, qty: number, levels: Level[] = []) {
   const all = levels.some(l => l.qty === 1) ? levels : [...levels, { name: '', qty: 1, price }];
   for (const l of [...all].sort((a, b) => b.qty - a.qty)) {
     if (!(l.qty > 0) || !(l.price >= 0)) continue;
-    const n = Math.floor(rest / l.qty);
+    const n = Math.floor(rest / l.qty + 1e-9);
     total += n * l.price; rest -= n * l.qty;
   }
   return total + Math.round(price * rest);
@@ -35,7 +40,7 @@ export const levelsText = (levels: Level[] = []) => levels.map(l => `${l.name}:$
 export function parseLevels(text: string): Level[] | null {
   const out = text.split('|').filter(x => x.trim()).map(x => {
     const [name = '', qty, price] = x.split(':');
-    return { name: name.trim(), qty: Number(qty), price: Number(price) };
+    return { name: name.trim(), qty: third(Number(qty)), price: Number(price) };
   });
   return out.every(l => l.name && l.qty > 0 && Number.isFinite(l.qty) && l.price > 0 && Number.isFinite(l.price)) ? out : null;
 }
@@ -46,9 +51,12 @@ export const qtyOf = (lines: CartLine[]) => lines.reduce((s, x) => s + (isWeighe
 /** Sellable quantity; unlimited products never run out. */
 export const available = (p: { stock: number; unlimited?: boolean }) => (p.unlimited ? Infinity : Number(p.stock));
 
-export const validQty = (n: number, unit?: string) => Number.isInteger(isWeighed(unit) ? n * 4 : n);
-export const qtyText = (n: number, unit?: string) =>
-  (Number.isInteger(n) ? String(n) : n.toLocaleString('id-ID')) + (unit ? ' ' + unit : '');
+export const validQty = (n: number, unit?: string) => isWeighed(unit) ? Math.abs(n * 12 - Math.round(n * 12)) < 1e-6 : Number.isInteger(n);
+export const qtyText = (n: number, unit?: string) => {
+  const thirds = Math.round(n * 3), isThird = thirds % 3 !== 0 && Math.abs(n * 3 - thirds) < 1e-6;
+  const text = isThird ? `${thirds > 3 ? Math.floor(thirds / 3) + ' ' : ''}${thirds % 3}/3` : Number.isInteger(n) ? String(n) : n.toLocaleString('id-ID');
+  return text + (unit ? ' ' + unit : '');
+};
 /** Next quantity for the +/- buttons: whole steps, and 1/4, 1/2, 1 below one kilo. */
 export function stepQty(n: number, delta: number, unit?: string) {
   if (!isWeighed(unit)) return n + delta;

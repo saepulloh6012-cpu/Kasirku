@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { available, money, qtyOf, totalOf, validQty } from '../calc';
+import { available, money, qtyOf, tidy, totalOf, validQty } from '../calc';
 import { findProduct, state } from '../store';
 import { closeModal, openModal, render, toast } from '../ui';
 import { persist } from '../actions';
@@ -65,7 +65,7 @@ function Checkout() {
       total: sum, paid: Math.min(paid, sum), cashTendered: cash ? paid : Math.min(paid, sum),
       change: cash ? Math.max(0, paid - sum) : 0, payments: [], method, ...(cashierLogin() ? { cashier: cashierLogin()! } : {}), status: paid >= sum ? 'Lunas' : 'Belum lunas',
     };
-    for (const x of state.cart) { const p = findProduct(x.id)!; if (!p.unlimited) p.stock -= x.qty; }
+    for (const x of state.cart) { const p = findProduct(x.id)!; if (!p.unlimited) p.stock = tidy(p.stock - x.qty); }
     state.sales.unshift(sale);
     if (!persist()) {
       state.sales.shift();

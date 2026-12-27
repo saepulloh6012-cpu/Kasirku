@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { available, isWeighed, levelTotal, lineTotal, money, qtyText, sameId, stepQty, validQty } from '../calc';
+import { available, isWeighed, levelTotal, lineTotal, money, qtyText, readQty, sameId, stepQty, validQty } from '../calc';
 import { findProduct, invalidateSearch, state, writeState } from '../store';
 import { closeModal, openModal, show, toast } from '../ui';
 import { persist } from '../actions';
@@ -17,7 +17,7 @@ const emptyAddon = { name: '', sku: '', qty: '1', cost: '', price: '', stock: '1
 
 function QtyEditor({ p, line }: { p: Product; line?: CartLine }) {
   const [qty, setQty] = useState(String(line ? line.qty : Math.min(1, available(p))));
-  const kg = isWeighed(p.unit), amount = Number(qty.replace(',', '.'));
+  const kg = isWeighed(p.unit), amount = readQty(qty);
   const [useTemp, setUseTemp] = useState(Boolean(line && line.basePrice != null && line.basePrice !== p.price));
   const [temp, setTemp] = useState(String(Number(line?.basePrice ?? p.price)));
   const [useDiscount, setUseDiscount] = useState(Boolean(line?.discount));
@@ -34,11 +34,11 @@ function QtyEditor({ p, line }: { p: Product; line?: CartLine }) {
   // A temporary price or discount replaces the product's price levels.
   const levels = !useTemp && !discount && p.levels?.length ? p.levels : undefined;
   const total = levels ? levelTotal(price, units, levels) : lineTotal(Math.max(0, price - discount), units);
-  const step = (delta: number) => setQty(String(Math.min(available(p), Math.max(kg ? 0.25 : 1, stepQty(amount || 1, delta, p.unit)))).replace(/^0$/, '1'));
+  const step = (delta: number) => setQty(String(Math.round(Math.min(available(p), Math.max(kg ? 0.25 : 1, stepQty(amount || 1, delta, p.unit))) * 1000) / 1000).replace(/^0$/, '1'));
 
   function save() {
     const count = amount, note = useNote ? noteText.trim() : '';
-    if (!validQty(count, p.unit) || count <= 0 || count > available(p)) return toast(kg ? `Jumlah harus kelipatan 0,25 ${p.unit} dan tidak melebihi stok` : 'Qty harus 1 sampai stok tersedia');
+    if (!validQty(count, p.unit) || count <= 0 || count > available(p)) return toast(kg ? `Jumlah harus kelipatan ¼ atau ⅓ ${p.unit} dan tidak melebihi stok` : 'Qty harus 1 sampai stok tersedia');
     if (!Number.isFinite(price) || price < 0 || !Number.isFinite(discount) || discount < 0 || discount > price) return toast('Harga atau diskon tidak valid');
     let extra: Product | null = null;
     const addonQty = Number(addon.qty);
@@ -81,8 +81,8 @@ function QtyEditor({ p, line }: { p: Product; line?: CartLine }) {
     </div>
     {p.levels?.length ? <div className="chips">{p.levels.map((l, i) =>
       <button type="button" key={i} className={`chip ${amount === l.qty ? 'active' : ''}`} disabled={l.qty > available(p)} onClick={() => setQty(String(l.qty))}>{l.name} · {money(l.price)}</button>)}</div> : null}
-    {kg && !p.levels?.length && <div className="tabs">{([[0.25, '¼'], [0.5, '½'], [1, '1']] as const).map(([v, label]) =>
-      <button type="button" key={v} className={amount === v ? 'active' : ''} disabled={v > available(p)} onClick={() => setQty(String(v))}>{label} {p.unit}</button>)}</div>}
+    {kg && !p.levels?.length && <div className="tabs">{([[0.25, '¼'], [1 / 3, '⅓'], [0.5, '½'], [1, '1']] as const).map(([v, label]) =>
+      <button type="button" key={v} data-new={v === 1 / 3 ? true : undefined} className={amount === v ? 'active' : ''} disabled={v > available(p)} onClick={() => setQty(String(Math.round(v * 1000) / 1000))}>{label} {p.unit}</button>)}</div>}
     <div className="qty-total"><span>Total item:</span><strong id="qtyEditorTotal">{money(total)}</strong></div>
     {!isCashier() && <><button type="button" className="qty-addon-toggle" onClick={() => setAddonOpen(!addonOpen)}>＋ Add-on</button>
     <p className="qty-addon-help">Tambah barang baru ke katalog sekaligus masukkan ke transaksi ini.</p></>}
