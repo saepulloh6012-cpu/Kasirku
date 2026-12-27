@@ -33,3 +33,20 @@ document.addEventListener('keydown', e => {
   if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
   else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
 });
+
+// Saat mengetik pencarian di HP, daftar barang dinaikkan agar tidak tertutup keyboard.
+let calm = 0;
+const isSearch = (t: EventTarget | null) => t instanceof HTMLInputElement && !!t.closest('.search') && !t.closest('#modalback');
+document.addEventListener('focusin', e => {
+  if (!isSearch(e.target) || !matchMedia('(pointer: coarse)').matches) return;
+  clearTimeout(calm);
+  document.body.classList.add('searching');
+  setTimeout(() => window.scrollTo({ top: 0 }), 50);
+});
+document.addEventListener('focusout', e => {
+  const input = e.target as HTMLInputElement;
+  if (!isSearch(input)) return;
+  // Ditunda agar ketukan pada barang tidak meleset karena tata letak bergeser.
+  calm = window.setTimeout(() => { if (!input.isConnected || !input.value) document.body.classList.remove('searching'); }, 350);
+});
+document.addEventListener('click', e => { if ((e.target as Element).closest?.('.bottom button')) document.body.classList.remove('searching'); }, true);

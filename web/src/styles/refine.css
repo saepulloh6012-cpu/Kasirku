@@ -208,3 +208,11 @@ button, .bottom { user-select: none; -webkit-user-select: none; }
 @keyframes fade-in { from { opacity: 0; } }
 @keyframes sheet-up { from { translate: 0 40px; opacity: .4; } }
 @keyframes toast-in { from { opacity: 0; translate: 0 14px; scale: .96; } }
+
+/* Mode cari (keyboard terbuka): header ringkas, pil, petunjuk, judul, dan info jumlah disembunyikan. */
+.searching .page-enter .pill, .searching .page-enter .page-actions, .searching .pos-search-hint,
+.searching .page-enter .section, .searching .virtual-meta { display: none !important; }
+.searching header.top { padding-top: 8px; padding-bottom: 8px; }
+.searching header.top .logo, .searching header.top .brand small, .searching header.top .brand p { display: none; }
+.searching .page-enter .chips { margin: 8px 0; padding-bottom: 0; }
+.searching .page-enter .chips .chip { min-height: 34px; padding-top: 6px; padding-bottom: 6px; }
