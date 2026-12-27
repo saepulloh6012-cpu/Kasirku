@@ -24,6 +24,7 @@ public class MainActivity extends BridgeActivity {
 edit(`${main}/AndroidManifest.xml`, '</manifest>', `    <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission android:name="android.permission.VIBRATE" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 </manifest>`);
 mkdirSync(`${main}/res/drawable-nodpi`, { recursive: true });

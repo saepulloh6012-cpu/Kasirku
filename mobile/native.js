@@ -57,6 +57,10 @@
     });
     new MutationObserver(tidy).observe(document.body, { childList: true, subtree: true });
     tidy();
+    // Getaran singkat saat aksi penting berhasil diketuk.
+    document.addEventListener('click', e => {
+      if (e.target.closest?.('.qty-save, #finishSaleButton')) navigator.vibrate?.(12);
+    }, true);
     // Tombol kembali Android: tutup dialog, lalu ke Beranda, baru keluar.
     cap.Plugins.App?.addListener('backButton', () => {
       const modal = document.querySelector('#modalback.show');

@@ -59,7 +59,8 @@ function QtyEditor({ p, line }: { p: Product; line?: CartLine }) {
       state.cart.push({ id: extra.id, name: extra.name, sku: extra.sku, price: extra.price, basePrice: extra.price, discount: 0, qty: addonQty, note: 'Add-on' });
       invalidateSearch();
     }
-    if (!persist(writeState)) { state.products = previousProducts; state.cart = previousCart; invalidateSearch(); return; }
+    // Keranjang hanya di memori; katalog ditulis ulang hanya bila ada barang baru (add-on).
+    if (extra && !persist(writeState)) { state.products = previousProducts; state.cart = previousCart; invalidateSearch(); return; }
     closeModal(); show('pos'); toast(extra ? 'Item dan add-on berhasil dimasukkan' : 'Jumlah item berhasil disimpan ke keranjang');
   }
 

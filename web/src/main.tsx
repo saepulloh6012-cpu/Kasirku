@@ -4,7 +4,7 @@ import { reportChartData } from './calc';
 import { exportSales } from './data';
 import { preparePrint } from './print';
 import { openQtyEditor } from './modals/QtyEditor';
-import { state } from './store';
+import { findProducts, state } from './store';
 import { closeModal, go, onPaint, render, repaint, toast } from './ui';
 import type { Sale } from './types';
 
@@ -16,6 +16,8 @@ Object.assign(window, { render, go, toast, openQtyEditor, exportSales, reportCha
 const root = createRoot(document.getElementById('root')!);
 onPaint(() => root.render(<App />));
 repaint();
+// Indeks pencarian disiapkan saat HP senggang agar membuka Kasir tidak tersendat.
+(window.requestIdleCallback || setTimeout)(() => findProducts(''));
 
 window.addEventListener('beforeprint', preparePrint); // also covers the browser's own print menu
 

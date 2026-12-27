@@ -192,3 +192,19 @@ button, .bottom { user-select: none; -webkit-user-select: none; }
 .listrow .wa-num { display: block; color: #0b7658; font-weight: 600; }
 .wa-send button { min-height: 44px; border: 0; border-radius: 14px; background: #128c4a; color: #fff; font-weight: 700; font-size: 14px; }
 #addContact { margin-top: 14px; }
+
+/* Halus di HP: hanya opacity/transform. Animasi halaman sekali saat pindah menu, tidak tiap layar diperbarui. */
+.page-enter > * { animation: none !important; }
+.modalback { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+@media (prefers-reduced-motion: no-preference) {
+  .page-enter { animation: fade-in .22s ease-out backwards !important; }
+  #modalback.show { animation: fade-in .2s ease-out; }
+  .toast.show { animation: toast-in .28s cubic-bezier(.22, 1, .36, 1) backwards; }
+  .modal:has(.receipt) .receipt { animation: rise .3s cubic-bezier(.22, 1, .36, 1) 60ms backwards; }
+}
+@media (max-width: 699px) and (prefers-reduced-motion: no-preference) {
+  #modalback.show .modal { animation: sheet-up .28s cubic-bezier(.22, 1, .36, 1) backwards; }
+}
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes sheet-up { from { translate: 0 40px; opacity: .4; } }
+@keyframes toast-in { from { opacity: 0; translate: 0 14px; scale: .96; } }
